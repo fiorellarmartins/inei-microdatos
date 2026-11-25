@@ -2,7 +2,7 @@
 Update bundled catalog and variable index with ENAHO 2025 data.
 
 Run from the repo root:
-    python3 scripts/update_2025.py
+    uv run scripts/update_2025.py
 
 What it does:
   1. Re-crawls ENAHO 2025 from the live portal (picks up the new Anual period)
@@ -13,10 +13,7 @@ What it does:
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 from inei_microdatos.catalog import build_catalog, load_catalog, save_catalog
 from inei_microdatos.client import INEIClient
