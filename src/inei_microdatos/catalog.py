@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 from tqdm import tqdm
 
@@ -236,7 +236,36 @@ def catalog_stats(catalog: list[dict]) -> dict[str, int]:
     }
 
 
+def _only_modules(entries: list[dict], codes: set[str]) -> list[dict]:
+    """Deja en el catálogo solo los módulos indicados."""
+    for entry in entries:
+        for year_data in entry["years"].values():
+            for period_data in year_data.values():
+                period_data["modules"] = [
+                    mod
+                    for mod in period_data["modules"]
+                    if str(mod["module_code"]) in codes
+                ]
+    return entries
+
+
 def filter_catalog(
+    catalog: list[dict],
+    survey: Optional[str] = None,
+    year_min: Optional[int] = None,
+    year_max: Optional[int] = None,
+    period: Optional[str] = None,
+    modules: Optional[Iterable[str | int]] = None,
+) -> list[dict]:
+    """Filter catalog entries by survey name (or alias), year range, period, and/or modules."""
+    result = _filter_catalog_base(catalog, survey=survey, year_min=year_min, year_max=year_max, period=period)
+    if modules is not None:
+        codes = {str(m) for m in modules}
+        result = _only_modules(result, codes)
+    return [e for e in result if any(e["years"].values())]
+
+
+def _filter_catalog_base(
     catalog: list[dict],
     survey: Optional[str] = None,
     year_min: Optional[int] = None,
