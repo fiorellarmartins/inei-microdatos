@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import platform
 import shutil
 import zipfile
@@ -14,22 +15,18 @@ class ZipExtractor:
 
     Parameters
     ----------
-    extension_filter : str | None
-        Extensión de archivo a filtrar durante la extracción.
-        Si se especifica, solo se descomprimirán archivos que coincidan
-        con dicha extensión (por ejemplo: "csv", "dta").
+    keep_ext : str | None
+        Extensión de archivo a filtrar durante la extracción (por ejemplo:
+        ".csv" o "csv"). La comparación es insensible a mayúsculas.
         Si es None, se extraen todos los archivos.
 
-    extract_dir : pathlib.Path | NOne
+    extract_dir : pathlib.Path | None
         Directorio de destino donde se extraerá el contenido del ZIP.
         Puede ser None al inicializarse y definirse posteriormente.
 
     keep_zip : bool
         Indica si el archivo ZIP debe conservarse después de la extracción.
         Si es False, el archivo ZIP será eliminado tras descomprimir.
-
-    logger : Optional[logging.Logger | bool]
-        Logger instance or boolean to enable/disable logging
     """
 
     def __init__(
@@ -38,8 +35,8 @@ class ZipExtractor:
         keep_ext: str | None = None,
         keep_zip: bool = True,
     ):
-        self.keep_ext = keep_ext
-        self.extract_dir_unset = extract_dir
+        self.keep_ext = keep_ext.lower() if keep_ext else None
+        self.extract_dir_unset = Path(extract_dir) if extract_dir else None
         self.keep_zip = keep_zip
 
         self.extract_dir: Path
@@ -47,13 +44,12 @@ class ZipExtractor:
         self.platform = platform.platform().lower()
 
     def _assert_extract_dir(self, zip_path: Path):
-        if not self.extract_dir_unset:
+        if self.extract_dir_unset is None:
             self.extract_dir = zip_path.parent
         else:
             self.extract_dir = self.extract_dir_unset
 
-    # TODO: Manejar caso en q se pasa un string y no un Path
-    def decompress(self, zip_paths: Path | Iterable[Path]):
+    def decompress(self, zip_paths: str | os.PathLike | Iterable[str | os.PathLike]):
         """
         Decompress one or multiple zip files. This is the only method you need.
 
@@ -63,9 +59,9 @@ class ZipExtractor:
 
         Parameters
         ----------
-        zip_paths : Path | Iterable[Path]
-            Either a single Path object pointing to a zip file, or an iterable
-            collection of Path objects for batch processing.
+        zip_paths : str | os.PathLike | Iterable[str | os.PathLike]
+            Either a single path pointing to a zip file, or an iterable
+            collection of paths for batch processing.
 
         Returns
         -------
@@ -77,15 +73,17 @@ class ZipExtractor:
 
         Notes
         -----
-        - When processing multiple files, a maximum of 3 worker processes are used.
+        - When processing multiple files, a maximum of 4 worker processes are used.
+          A failure in any one of them aborts the whole batch; call this method
+          per file if you need to isolate failures.
         - The extraction behavior (filtering, target directory, zip retention) is
-        controlled by the instance attributes set during initialization.
+          controlled by the instance attributes set during initialization.
 
         Examples
         --------
         Extract a single zip file:
 
-        >>> extractor = ZipExtractor(extension_filter="csv")
+        >>> extractor = ZipExtractor(keep_ext=".csv")
         >>> files = extractor.decompress(Path("data.zip"))
         >>> print(files)
         {PosixPath('/path/to/file1.csv'), PosixPath('/path/to/file2.csv')}
@@ -97,70 +95,48 @@ class ZipExtractor:
         >>> print(len(results))
         3
         """
-        if not isinstance(zip_paths, Iterable):
-            zip_path = zip_paths
-            return self._decompress_python(zip_path)
-        elif isinstance(zip_paths, Iterable):
-            zip_path_list = zip_paths
-            with ProcessPoolExecutor(max_workers=4) as pool:
-                results = list(pool.map(self._decompress_python, zip_path_list))
-                return results
+        if isinstance(zip_paths, (str, os.PathLike)):
+            return self._decompress_python(Path(zip_paths))
+
+        zip_path_list = [Path(path) for path in zip_paths]
+        if not zip_path_list:
+            return []
+        with ProcessPoolExecutor(max_workers=4) as pool:
+            return list(pool.map(self._decompress_python, zip_path_list))
 
     def _decompress_python(self, zip_path: Path) -> set[Path]:
         """
-        Extract a single file from a zip file and optionally flatten the extracted directory.
+        Extract a single zip file into ``extract_dir``, flattening its structure.
 
-        Parameters
-        ----------
-        archivo : Archivo
-            The file to extract.
-        zip_path : Path
-            The path to the zip file.
+        Files that already exist are never overwritten: a numeric suffix is
+        appended to the name instead. If ``keep_ext`` is set, only matching
+        files are extracted.
 
         Returns
         -------
-        set of Path
-            A set of the paths of the extracted files.
-
-        Notes
-        -----
-        This method extracts a single file from a zip file and optionally flattens the extracted directory.
-        If `ext` parameter is specified, only files with the specified extension will be extracted.
-        The extracted files will be saved in the same directory as the input file.
-        The zip file will be deleted after extraction.
+        set[Path]
+            Absolute paths of the extracted files.
         """
-        extracted_files = set()
+        extracted_files: set[Path] = set()
         self._assert_extract_dir(zip_path)
-        self.extract_dir.mkdir(exist_ok=True)
+        self.extract_dir.mkdir(parents=True, exist_ok=True)
 
         with zipfile.ZipFile(zip_path, "r") as zip_ref:
-            exist_index = 1
-
-            # Iterate over zip contents
             for zinfo in zip_ref.infolist():
                 if zinfo.is_dir():
                     continue
 
                 filename = Path(zinfo.filename).name
-                # Determine the path where the extracted file will be saved
-                # if zip_config.target_path.is_file():
-                #     file_path = zip_config.target_path.parent / filename
-                # else:
-                #     file_path = zip_config.target_path / filename
+                if self.keep_ext and not filename.lower().endswith(self.keep_ext):
+                    continue
 
                 target_file_path = self.extract_dir / filename
-
-                if self.keep_ext:
-                    # Filter files if extension is specified
-                    if not filename.lower().endswith(f"{self.keep_ext}"):
-                        continue
-
-                    # Handle potential name conflicts
-                    while target_file_path.exists():
-                        target_file_path = target_file_path.with_name(
-                            f"{target_file_path.stem}_{exist_index}{target_file_path.suffix}"
-                        )
-                        exist_index += 1
+                exist_index = 1
+                while target_file_path.exists():
+                    target_file_path = target_file_path.with_name(
+                        f"{target_file_path.stem}_{exist_index}{target_file_path.suffix}"
+                    )
+                    exist_index += 1
 
                 extracted_files.add(target_file_path.resolve())
 
@@ -179,6 +155,7 @@ class ZipExtractor:
         if not self.keep_zip:
             Path(zip_path).unlink()
 
+        self.extracted_files = extracted_files
         return extracted_files
 
     # Maybe some other day to save 0.01 seconds
