@@ -224,46 +224,31 @@ def _collect_modules(catalog: list) -> list:
             for period_label, period_data in year_data.items():
                 for mod in period_data["modules"]:
                     if entry.get("data_kind") == "aggregate_tables":
-                        if (
-                            mod.get("redatam_query")
-                            or mod.get("xlsx_url")
-                            or mod.get("xls_url")
-                        ):
-                            modules.append(
-                                {
-                                    "survey": entry["label"],
-                                    "category": entry["category"],
-                                    "year": year,
-                                    "period": period_label,
-                                    "module_code": mod["module_code"],
-                                    "module_name": mod["module_name"],
-                                    "format": "XLSX" if mod.get("xlsx_url") else "XLS",
-                                    "source_url": period_data["source_url"],
-                                    "census_module": mod,
-                                }
-                            )
+                        if mod.get("redatam_query") or mod.get("xlsx_url") or mod.get("xls_url"):
+                            modules.append({
+                                "survey": entry["label"], "category": entry["category"],
+                                "year": year, "period": period_label,
+                                "module_code": mod["module_code"],
+                                "module_name": mod["module_name"],
+                                "format": "XLSX" if mod.get("xlsx_url") else "XLS",
+                                "source_url": period_data["source_url"], "census_module": mod,
+                            })
                         continue
                     code = mod.get("stata_code") or mod.get("spss_code")
                     if not code:
                         continue
                     fmt = "STATA" if mod.get("stata_code") else "SPSS"
-                    alt_code = (
-                        mod.get("spss_code")
-                        if fmt == "STATA"
-                        else mod.get("stata_code")
-                    )
-                    modules.append(
-                        {
-                            "survey": entry["label"],
-                            "category": entry["category"],
-                            "year": year,
-                            "period": period_label,
-                            "module_code": code,
-                            "module_name": mod.get("module_name", ""),
-                            "format": fmt,
-                            "alt_code": alt_code,
-                        }
-                    )
+                    alt_code = mod.get("spss_code") if fmt == "STATA" else mod.get("stata_code")
+                    modules.append({
+                        "survey": entry["label"],
+                        "category": entry["category"],
+                        "year": year,
+                        "period": period_label,
+                        "module_code": code,
+                        "module_name": mod.get("module_name", ""),
+                        "format": fmt,
+                        "alt_code": alt_code,
+                    })
     return modules
 
 

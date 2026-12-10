@@ -5,24 +5,38 @@ import pytest
 from inei_microdatos import download_modules, load_catalog, read_module
 from inei_microdatos.catalog import filter_catalog
 
+pytestmark = pytest.mark.integration
+
 
 def test_quickstart(tmp_path):
     # Cargar el catálogo incluido (viene con el paquete, sin configuración)
     catalog = load_catalog()
 
     # Filtrar lo que necesitas
-    endes_2024 = filter_catalog(catalog, survey="endes", year_min=2024)
+    endes_2024 = filter_catalog(
+        catalog, survey="endes", year_min=2024, year_max=2024
+    )
+    # Keep this smoke test to the single module read below.
+    for entry in endes_2024:
+        for periods in entry["years"].values():
+            for period in periods.values():
+                period["modules"] = [
+                    module for module in period["modules"]
+                    if module.get("csv_code") == "968-Modulo1629"
+                ]
 
     # Download
-    download_modules(endes_2024, dest=tmp_path, fmt="CSV", workers=4, layout="default")
+    result = download_modules(endes_2024, dest=tmp_path, fmt="CSV", layout="default")
+    assert result["ok"] == 1
+    assert result["failed"] == result["bad_zip"] == 0
 
     # Read into DataFrames
     dfs = read_module(
         Path(tmp_path)
         / "ENCUESTA DEMOGRÁFICA Y DE SALUD FAMILIAR - ENDES/2024/Unico/968-Modulo1629.zip"
     )
-    for name, df in dfs.items():
-        print(f"{name}: {df.shape}")
+    assert "RECH0" in dfs
+    assert not dfs["RECH0"].empty
 
 
 def test_renamu(tmp_path):

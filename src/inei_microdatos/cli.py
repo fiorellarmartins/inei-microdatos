@@ -47,13 +47,8 @@ def cli():
 
 
 @cli.command()
-@click.option(
-    "--catalog",
-    "catalog_path",
-    type=click.Path(),
-    default=str(DEFAULT_CATALOG),
-    help=CATALOG_HELP,
-)
+@click.option("--catalog", "catalog_path", type=click.Path(), default=str(DEFAULT_CATALOG),
+              help=CATALOG_HELP)
 @click.option("--refresh", is_flag=True, help="Force re-crawl even if catalog exists.")
 @click.option("--survey", multiple=True, help=SURVEY_HELP)
 @click.option("--year-min", type=int, help="Minimum year.")
@@ -81,13 +76,8 @@ def crawl(catalog_path, refresh, survey, year_min, year_max):
 
 
 @cli.command("list")
-@click.option(
-    "--catalog",
-    "catalog_path",
-    type=click.Path(),
-    default=str(DEFAULT_CATALOG),
-    help=CATALOG_HELP,
-)
+@click.option("--catalog", "catalog_path", type=click.Path(), default=str(DEFAULT_CATALOG),
+              help=CATALOG_HELP)
 @click.option("--survey", help=SURVEY_HELP)
 @click.option("--year-min", type=int, help="Minimum year.")
 @click.option("--year-max", type=int, help="Maximum year.")
@@ -102,9 +92,7 @@ def list_cmd(catalog_path, survey, year_min, year_max, period):
       inei-microdatos list --survey cenagro
     """
     catalog = load_catalog(catalog_path)
-    catalog = filter_catalog(
-        catalog, survey=survey, year_min=year_min, year_max=year_max, period=period
-    )
+    catalog = filter_catalog(catalog, survey=survey, year_min=year_min, year_max=year_max, period=period)
 
     if not catalog:
         click.echo("No matching surveys found.")
@@ -113,47 +101,31 @@ def list_cmd(catalog_path, survey, year_min, year_max, period):
     for entry in catalog:
         years = sorted(entry["years"].keys())
         n_mods = sum(
-            len(p["modules"]) for yd in entry["years"].values() for p in yd.values()
+            len(p["modules"])
+            for yd in entry["years"].values()
+            for p in yd.values()
         )
         n_docs = sum(
-            len(p["docs"]) for yd in entry["years"].values() for p in yd.values()
+            len(p["docs"])
+            for yd in entry["years"].values()
+            for p in yd.values()
         )
         yr_range = f"{years[0]}-{years[-1]}" if years else "N/A"
         click.echo(f"  [{entry['category'][:3]}] {entry['label']}")
         if entry.get("data_kind") == "aggregate_tables":
-            click.echo(
-                "        Aggregated tables | National selection (Perú), not microdata"
-            )
+            click.echo("        Aggregated tables | National selection (Perú), not microdata")
             for year in years:
                 for period_data in entry["years"][year].values():
-                    formats = sorted(
-                        {
-                            f
-                            for m in period_data["modules"]
-                            for f in ("XLS", "XLSX")
-                            if m.get(f.lower() + "_url")
-                            or (f == "XLS" and m.get("redatam_query"))
-                        }
-                    )
+                    formats = sorted({f for m in period_data["modules"] for f in ("XLS", "XLSX") if m.get(f.lower() + "_url") or (f == "XLS" and m.get("redatam_query"))})
                     if formats:
-                        click.echo(
-                            f"        {year}: {len(period_data['modules'])} modules | {', '.join(formats)}"
-                        )
+                        click.echo(f"        {year}: {len(period_data['modules'])} modules | {', '.join(formats)}")
                         if period_data.get("access") == "query_export":
-                            click.echo(
-                                "          REDATAM national frequencies generated on demand"
-                            )
+                            click.echo("          REDATAM national frequencies generated on demand")
                     else:
-                        click.echo(
-                            f"        {year}: online query only; no automated downloads"
-                        )
+                        click.echo(f"        {year}: online query only; no automated downloads")
                         for resource in period_data.get("resources", []):
-                            click.echo(
-                                f"          {resource['name']}: {resource['url']}"
-                            )
-        click.echo(
-            f"        {yr_range} | {len(years)} years | {n_mods} modules | {n_docs} docs"
-        )
+                            click.echo(f"          {resource['name']}: {resource['url']}")
+        click.echo(f"        {yr_range} | {len(years)} years | {n_mods} modules | {n_docs} docs")
 
 
 @cli.command()
@@ -303,21 +275,14 @@ def download(
 
 
 @cli.command()
-@click.option(
-    "--catalog",
-    "catalog_path",
-    type=click.Path(),
-    default=str(DEFAULT_CATALOG),
-    help=CATALOG_HELP,
-)
+@click.option("--catalog", "catalog_path", type=click.Path(), default=str(DEFAULT_CATALOG),
+              help=CATALOG_HELP)
 @click.option("--survey", help=SURVEY_HELP)
 @click.option("--year-min", type=int, help="Minimum year.")
 @click.option("--year-max", type=int, help="Maximum year.")
 @click.option("--dest", type=click.Path(), required=True, help="Destination directory.")
 @click.option("--layout", default="default", help=LAYOUT_HELP)
-@click.option(
-    "--workers", type=int, default=4, help="Parallel download threads (default: 4)."
-)
+@click.option("--workers", type=int, default=4, help="Parallel download threads (default: 4).")
 def docs(catalog_path, survey, year_min, year_max, dest, layout, workers):
     """Download documentation files only (questionnaires, dictionaries, fichas).
 
@@ -327,18 +292,14 @@ def docs(catalog_path, survey, year_min, year_max, dest, layout, workers):
       inei-microdatos docs --survey enaho --year-min 2024 --dest ./docs/
     """
     catalog = load_catalog(catalog_path)
-    catalog = filter_catalog(
-        catalog, survey=survey, year_min=year_min, year_max=year_max
-    )
+    catalog = filter_catalog(catalog, survey=survey, year_min=year_min, year_max=year_max)
 
     if not catalog:
         click.echo("No matching data found.")
         return
 
     result = download_docs(catalog, dest, layout=layout, workers=workers)
-    click.echo(
-        f"\nDocs: {result['ok']} downloaded, {result['skipped']} skipped, {result['failed']} failed"
-    )
+    click.echo(f"\nDocs: {result['ok']} downloaded, {result['skipped']} skipped, {result['failed']} failed")
 
 
 @cli.command()
@@ -447,12 +408,8 @@ def search_cmd(query, survey, year, module, exact):
         yr_str = f"{years[0]}-{years[-1]}" if len(years) > 1 else years[0]
         click.echo(f"  {var_name:<20} {label[:50]}")
         if any(m["data_kind"] == "aggregate_tables" for m in matches):
-            click.echo(
-                "                       [REDATAM variable; aggregate query output]"
-            )
-        click.echo(
-            f"  {'':20} {surveys[0]} | {yr_str} ({len(years)} years, {len(matches)} modules)"
-        )
+            click.echo("                       [REDATAM variable; aggregate query output]")
+        click.echo(f"  {'':20} {surveys[0]} | {yr_str} ({len(years)} years, {len(matches)} modules)")
         if len(surveys) > 1:
             for s in surveys[1:]:
                 click.echo(f"  {'':20} {s}")
@@ -501,9 +458,7 @@ def track_cmd(variable, survey):
 
     # Summary
     all_years = sorted(by_year.keys())
-    click.echo(
-        f"\n  Present in {len(all_years)} years ({all_years[0]}-{all_years[-1]})"
-    )
+    click.echo(f"\n  Present in {len(all_years)} years ({all_years[0]}-{all_years[-1]})")
 
 
 @cli.command("index")
@@ -603,7 +558,6 @@ def aliases():
       inei-microdatos download --survey endes --dest ./data/
     """
     from inei_microdatos.aliases import ALIASES
-
     click.echo(f"{'Alias':<20} {'Matches'}")
     click.echo("-" * 70)
     for alias, target in sorted(ALIASES.items()):
@@ -611,13 +565,8 @@ def aliases():
 
 
 @cli.command()
-@click.option(
-    "--catalog",
-    "catalog_path",
-    type=click.Path(),
-    default=str(DEFAULT_CATALOG),
-    help=CATALOG_HELP,
-)
+@click.option("--catalog", "catalog_path", type=click.Path(), default=str(DEFAULT_CATALOG),
+              help=CATALOG_HELP)
 def stats(catalog_path):
     """Show catalog statistics.
 
@@ -635,56 +584,30 @@ def stats(catalog_path):
 
 
 @cli.command("geography")
-@click.option(
-    "--catalog",
-    "catalog_path",
-    type=click.Path(),
-    default=str(DEFAULT_CATALOG),
-    help=CATALOG_HELP,
-)
+@click.option("--catalog", "catalog_path", type=click.Path(), default=str(DEFAULT_CATALOG), help=CATALOG_HELP)
 @click.option("--survey", help=SURVEY_HELP)
 @click.option("--year-min", type=int)
 @click.option("--year-max", type=int)
 @click.option("--period", help="Filter periods by substring.")
 @click.option("--module", help="Filter module names by substring.")
-@click.option(
-    "--json",
-    "as_json",
-    is_flag=True,
-    help="Print machine-readable capability metadata.",
-)
+@click.option("--json", "as_json", is_flag=True, help="Print machine-readable capability metadata.")
 def geography_cmd(catalog_path, survey, year_min, year_max, period, module, as_json):
     """Inspect verified geographic levels per module/table, without downloading."""
     import json
-
     from inei_microdatos.survey_geography import geography_capabilities
-
-    catalog = filter_catalog(
-        load_catalog(catalog_path),
-        survey=survey,
-        year_min=year_min,
-        year_max=year_max,
-        period=period,
-    )
+    catalog = filter_catalog(load_catalog(catalog_path), survey=survey, year_min=year_min,
+                             year_max=year_max, period=period)
     capabilities = geography_capabilities(catalog)
     if module:
-        capabilities = [
-            c for c in capabilities if module.lower() in c["module_name"].lower()
-        ]
+        capabilities = [c for c in capabilities if module.lower() in c["module_name"].lower()]
     if as_json:
         click.echo(json.dumps(capabilities, ensure_ascii=False, indent=2))
         return
     for item in capabilities:
-        click.echo(
-            f"{item['survey']} | {item['year']} | {item['period']} | {item['module_name']}"
-        )
-        click.echo(
-            f"  {item['status']}: {', '.join(item['levels']) or 'no verified levels'}"
-        )
+        click.echo(f"{item['survey']} | {item['year']} | {item['period']} | {item['module_name']}")
+        click.echo(f"  {item['status']}: {', '.join(item['levels']) or 'no verified levels'}")
         for table in item["tables"]:
-            click.echo(
-                f"    {table['table']}: {', '.join(table['levels']) or table.get('reason') or 'unsupported'} ({table['method']})"
-            )
+            click.echo(f"    {table['table']}: {', '.join(table['levels']) or table.get('reason') or 'unsupported'} ({table['method']})")
 
 
 def _print_stats(s: dict):

@@ -17,8 +17,13 @@ jobs:
 
       - uses: astral-sh/setup-uv@v6
 
+      - name: Install package with readers
+        run: |
+          uv venv --python ${{ matrix.python-version }}
+          uv pip install -e ".[test,pandas]"
+
       - name: Run tests
-        run: uv run --locked --python ${{ matrix.python-version }} pytest tests/ -v
+        run: .venv/bin/python -m pytest tests/ -v
 
   minimal:
     runs-on: ubuntu-latest
@@ -27,9 +32,14 @@ jobs:
 
       - uses: astral-sh/setup-uv@v6
 
+      - name: Install package without readers
+        run: |
+          uv venv --python 3.11
+          uv pip install -e ".[test]"
+
       - name: Check optional dependencies are absent
         run: |
-          uv run --isolated --no-dev --python 3.11 python -c "import importlib.util, inei_microdatos; assert importlib.util.find_spec('pandas') is None; assert importlib.util.find_spec('pyreadstat') is None; assert importlib.util.find_spec('openpyxl') is None"
+          .venv/bin/python -c "import importlib.util, inei_microdatos; assert importlib.util.find_spec('pandas') is None; assert importlib.util.find_spec('pyreadstat') is None; assert importlib.util.find_spec('openpyxl') is None"
 
       - name: Run optional dependency tests
-        run: uv run --isolated --no-dev --with pytest --python 3.11 pytest tests/test_optional_dependencies.py -v
+        run: .venv/bin/python -m pytest tests/test_optional_dependencies.py -v

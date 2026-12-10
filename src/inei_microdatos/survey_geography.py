@@ -24,33 +24,22 @@ MANIFEST = "geography.json"
 
 
 def rule_fingerprint(rule):
-    return hashlib.sha256(
-        json.dumps(rule, ensure_ascii=False, sort_keys=True).encode("utf-8")
-    ).hexdigest()
+    return hashlib.sha256(json.dumps(rule, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def matching_subset(path, query):
     try:
         with zipfile.ZipFile(path) as archive:
             report = json.loads(archive.read(MANIFEST))
-        return report["ubigeo"] == query["code"] and report.get(
-            "rule_fingerprint"
-        ) == rule_fingerprint(query["rule"])
+        return report["ubigeo"] == query["code"] and report.get("rule_fingerprint") == rule_fingerprint(query["rule"])
     except (KeyError, ValueError, OSError, zipfile.BadZipFile):
         return False
 
 
 @lru_cache(maxsize=1)
 def _registry():
-    data = json.loads(
-        (Path(__file__).parent / "data/survey_geography.json").read_text(
-            encoding="utf-8"
-        )
-    )
-    return {
-        (r["survey_value"], r["year"], r["period"], r["archive_code"]): r
-        for r in data["records"]
-    }
+    data = json.loads((Path(__file__).parent / "data/survey_geography.json").read_text(encoding="utf-8"))
+    return {(r["survey_value"], r["year"], r["period"], r["archive_code"]): r for r in data["records"]}
 
 
 def _rule(entry, year, period, mod):
@@ -64,51 +53,22 @@ def geography_capabilities(catalog: list[dict]) -> list[dict]:
         for year, periods in entry["years"].items():
             for period, data in periods.items():
                 for mod in data["modules"]:
-                    info = dict(
-                        survey=entry["label"],
-                        year=year,
-                        period=period,
-                        module_code=mod["module_code"],
-                        module_name=mod["module_name"],
-                    )
+                    info = dict(survey=entry["label"], year=year, period=period,
+                                module_code=mod["module_code"], module_name=mod["module_name"])
                     if entry["value"] == CENSUS_VALUE:
-                        info.update(
-                            status="table_dependent",
-                            levels=list(LEVELS.values()),
-                            tables=[],
-                            reason="Census availability depends on the requested area and table",
-                        )
+                        info.update(status="table_dependent", levels=list(LEVELS.values()), tables=[],
+                                    reason="Census availability depends on the requested area and table")
                     else:
                         rule = _rule(entry, year, period, mod)
                         if rule:
-                            tables = [
-                                dict(
-                                    table=Path(t["path"]).name,
-                                    method=t["method"],
-                                    levels=t["levels"],
-                                    reason=t.get("reason"),
-                                )
-                                for t in rule["tables"]
-                            ]
-                            info.update(
-                                status="verified",
-                                levels=[
-                                    v
-                                    for v in LEVELS.values()
-                                    if any(v in t["levels"] for t in tables)
-                                ],
-                                tables=tables,
-                                meaning=rule["meaning"],
-                                sources=rule["sources"],
-                                output_format="CSV",
-                            )
+                            tables = [dict(table=Path(t["path"]).name, method=t["method"], levels=t["levels"],
+                                           reason=t.get("reason")) for t in rule["tables"]]
+                            info.update(status="verified", levels=[v for v in LEVELS.values()
+                                        if any(v in t["levels"] for t in tables)], tables=tables,
+                                        meaning=rule["meaning"], sources=rule["sources"], output_format="CSV")
                         else:
-                            info.update(
-                                status="not_verified",
-                                levels=[],
-                                tables=[],
-                                reason="No reviewed adapter for this survey/year/period/module",
-                            )
+                            info.update(status="not_verified", levels=[], tables=[],
+                                        reason="No reviewed adapter for this survey/year/period/module")
                     result.append(info)
     return result
 
@@ -121,18 +81,8 @@ def annotate_catalog(catalog: list[dict]) -> list[dict]:
             for data in periods.values():
                 for mod in data["modules"]:
                     cap = next(capabilities)
-                    mod["geography_support"] = {
-                        k: v
-                        for k, v in cap.items()
-                        if k
-                        not in {
-                            "survey",
-                            "year",
-                            "period",
-                            "module_code",
-                            "module_name",
-                        }
-                    }
+                    mod["geography_support"] = {k: v for k, v in cap.items()
+                                                 if k not in {"survey", "year", "period", "module_code", "module_name"}}
     return catalog
 
 
@@ -149,24 +99,15 @@ def select_geography(catalog: list[dict], ubigeo: str) -> list[dict]:
             for period, data in periods.items():
                 for mod in data["modules"]:
                     if mod.get("geography"):
-                        raise ValueError(
-                            "Select geography from the original national catalog"
-                        )
+                        raise ValueError("Select geography from the original national catalog")
                     rule = _rule(entry, year, period, mod)
                     mod["geography"] = {"code": code, "year": year}
-                    if rule is None or not any(
-                        LEVELS[len(code)] in t["levels"] for t in rule["tables"]
-                    ):
-                        mod["survey_geography_query"] = {
-                            "kind": "geography_unavailable",
-                            "code": code,
-                            "reason": "No verified support for this geographic level; inspect geography_capabilities()",
-                        }
+                    if rule is None or not any(LEVELS[len(code)] in t["levels"] for t in rule["tables"]):
+                        mod["survey_geography_query"] = {"kind": "geography_unavailable", "code": code,
+                            "reason": "No verified support for this geographic level; inspect geography_capabilities()"}
                         continue
                     mod["survey_geography_query"] = {
-                        "kind": "survey_geography",
-                        "code": code,
-                        "rule": deepcopy(rule),
+                        "kind": "survey_geography", "code": code, "rule": deepcopy(rule),
                         "url": DOWNLOAD_BASE + "CSV/" + rule["archive_code"] + ".zip",
                         "module_code": rule["archive_code"],
                     }
@@ -180,29 +121,22 @@ def _codes(series, width):
     valid = values.str.fullmatch(r"[0-9]{1," + str(width) + "}", na=False)
     result = values.where(valid).str.zfill(width)
     for start in range(0, width, 2):
-        result = result.where(result.str[start : start + 2] != "00")
+        result = result.where(result.str[start:start + 2] != "00")
     return result
 
 
 def _row_codes(frame, spec, width=6):
     for col in spec["columns"]:
         if col not in frame:
-            raise ValueError(
-                f"Official schema changed: missing geographic column {col}"
-            )
+            raise ValueError(f"Official schema changed: missing geographic column {col}")
     if spec["method"] == "ubigeo":
-        raw = (
-            frame[spec["columns"][0]]
-            .astype("string")
-            .str.strip()
-            .str.replace(r"\.0+$", "", regex=True)
-        )
+        raw = frame[spec["columns"][0]].astype("string").str.strip().str.replace(r"\.0+$", "", regex=True)
         raw = raw.where(raw.str.fullmatch(r"[0-9]{1,6}", na=False)).str.zfill(6)
         result = _codes(raw.str[:width], width)
     elif spec["method"] == "department":
         result = _codes(frame[spec["columns"][0]], 2)
     elif spec["method"] == "components":
-        parts = [_codes(frame[col], 2) for col in spec["columns"][: width // 2]]
+        parts = [_codes(frame[col], 2) for col in spec["columns"][:width // 2]]
         result = parts[0]
         for part in parts[1:]:
             result = result + part

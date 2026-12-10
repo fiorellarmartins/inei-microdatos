@@ -1,6 +1,6 @@
 [build-system]
-requires = ["uv_build>=0.13.5,<0.14.0"]
-build-backend = "uv_build"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
 [project]
 name = "inei-microdatos"
@@ -27,6 +27,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+test = ["pytest>=7.0"]
 pandas = [
     "pandas>=1.2",
     "pyreadstat>=1.0",
@@ -39,13 +40,5 @@ inei-microdatos = "inei_microdatos.cli:cli"
 [project.urls]
 Homepage = "https://github.com/fiorellarmartins/inei-microdatos"
 
-[dependency-groups]
-dev = [
-    "ruff>=0.17.6",
-    "pytest>=7.0",
-    "inei-microdatos[pandas]",
-]
-
-[tool.ruff.lint]
-select = ["F", "I", "E"]
-ignore = ["E501", "F821"]
+[tool.pytest.ini_options]
+markers = ["integration: live INEI downloads (requires --run-integration)"]

@@ -125,6 +125,52 @@ def test_legacy_xls_validation_does_not_require_pandas(monkeypatch, tmp_path):
     assert list_tables(path)[0]["name"] == "tabDetalle"
 
 
+@pytest.mark.parametrize("contents", [
+    "",
+    "<table id='tabDetalle'><tr></tr></table>",
+    "<table id='tabDetalle'><tr><td> </td></tr></table>",
+    "<table id='tabDetalleOther'><tr><td>1</td></tr></table>",
+    "<table id='tabDetalle'></table><table><tr><td>1</td></tr></table>",
+    "<!-- <table id='tabDetalle'><tr><td>1</td></tr></table> -->",
+    "<table id='tabDetalle'><tr><td>1</td></tr></table>ADODB error",
+])
+def test_invalid_legacy_xls_is_not_a_valid_cached_download(tmp_path, contents):
+    from inei_microdatos.download import _valid_download
+    from inei_microdatos.reader import list_tables
+
+    path = tmp_path / "invalid.xls"
+    path.write_text(contents, encoding="cp1252")
+    assert not _valid_download(path)
+    with pytest.raises(ValueError, match="No census table"):
+        list_tables(path)
+
+
+@pytest.mark.parametrize("contents", [
+    "<table id='tabDetalle'><tr><td>0</td></tr></table>",
+    '<TABLE ID="tabDetalle"><TBODY><TR><TD><b>PERU</b></TD></TR></TBODY></TABLE>',
+    "<table id='tabDetalle'><thead><tr><th>Población</th></tr></thead></table>",
+    'ID;P\nC;X1;Y1;K"PERU"\nC;X2;K1\nE\n',
+])
+def test_valid_legacy_xls_formats_remain_supported(tmp_path, contents):
+    from inei_microdatos.download import _valid_download
+    from inei_microdatos.reader import list_tables
+
+    path = tmp_path / "valid.xls"
+    path.write_text(contents, encoding="cp1252")
+    assert _valid_download(path)
+    assert len(list_tables(path)) == 1
+
+
+def test_minimal_catalog_and_variable_search():
+    from inei_microdatos import geography_capabilities, load_catalog, search_variables
+    from inei_microdatos.catalog import filter_catalog
+
+    catalog = filter_catalog(load_catalog(), survey="enaho", year_min=2024, year_max=2024)
+    assert catalog
+    assert geography_capabilities(catalog)
+    assert search_variables("ingreso", survey="enaho", year="2024")
+
+
 def test_build_index_requires_openpyxl_for_census_workbooks(monkeypatch, tmp_path):
     block_module(monkeypatch, "openpyxl")
     catalog = [

@@ -353,18 +353,26 @@ def _legacy_excel_text(path: Path) -> str:
 
 def _valid_legacy_excel(path: Path) -> bool:
     """Validate an INEI XLS export without pandas."""
-    import re
+    from lxml import etree, html
 
     try:
         text = _legacy_excel_text(path)
         if text.startswith("ID;"):
             _parse_sylk(text)
             return True
-        return bool(
-            re.search(r"<table\b[^>]*\sid\s*=\s*['\"]?tabDetalle", text, re.I)
-            and re.search(r"<tr\b", text, re.I)
+        document = html.fromstring(text)
+        tables = document.xpath("descendant-or-self::table[@id='tabDetalle']")
+        # Inspect actual cells in the intended table. A matching tag alone can
+        # be an empty export, a comment, or a different table's ID prefix.
+        return any(
+            cell.text_content().strip()
+            for table in tables
+            for cell in table.xpath(
+                "./tr/td | ./tr/th | ./thead/tr/td | ./thead/tr/th | "
+                "./tbody/tr/td | ./tbody/tr/th | ./tfoot/tr/td | ./tfoot/tr/th"
+            )
         )
-    except (ValueError, OSError, UnicodeDecodeError):
+    except (ValueError, OSError, etree.ParserError):
         return False
 
 
@@ -456,7 +464,6 @@ def _read_data(data: io.BytesIO, fmt: str, name: str) -> "pandas.DataFrame":
 def _download_to_temp(code: str, fmt: Optional[str] = None) -> str:
     """Download a module by code to a temp directory."""
     import tempfile
-
     import requests
 
     fmt = (fmt or "csv").upper()
