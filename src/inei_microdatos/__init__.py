@@ -14,7 +14,7 @@ from inei_microdatos.survey_geography import geography_capabilities, select_geog
 from inei_microdatos.variables import search as search_variables
 from inei_microdatos.variables import search_across_years
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 __all__ = [
     "INEIClient",
     "build_catalog",
