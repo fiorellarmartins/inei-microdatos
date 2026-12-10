@@ -23,11 +23,29 @@ Este paquete maneja todo eso.
 ## Instalación
 
 ```bash
-pip install inei-microdatos              # catálogo, descargas y búsqueda
-pip install "inei-microdatos[pandas]"    # + lectura en DataFrames (CSV, STATA, SPSS, XLSX)
+pip install "inei-microdatos[pandas]"    # recomendado para los ejemplos de análisis
+pip install inei-microdatos              # instalación mínima: catálogo, búsqueda y descargas originales
 ```
 
-Requiere Python 3.9+. El paquete base no depende de pandas. El extra `pandas` incluye pandas, pyreadstat y openpyxl.
+Requiere Python 3.9+. El extra `pandas` incluye pandas, pyreadstat y openpyxl.
+
+**Cambio de instalación:** para conservar la lectura en DataFrames en entornos
+nuevos, usa `pip install "inei-microdatos[pandas]"`. La instalación mínima ya no
+incluye esas tres bibliotecas. Actualizar el paquete no desinstala dependencias
+que ya estén presentes.
+
+| Operación | Instalación |
+|---|---|
+| Catálogo, búsqueda en el índice incluido, cobertura geográfica y listado de tablas | Base |
+| Descarga de archivos originales y documentación, validación XLS y `--dry-run` | Base |
+| `read_module()`, `read_catalog_entry()` y CLI `read` sin `--info` | Extra `pandas` |
+| Descargas con subconjuntos geográficos de encuestas o libros censales XLSX | Extra `pandas` |
+| Crear índices desde archivos STATA/SPSS o libros XLSX | Extra `pandas` |
+
+El extra habilita los lectores actuales de pandas; no añade lectores Polars.
+Puedes usar la instalación mínima para descargar originales y leerlos con otras
+herramientas. Las consultas geográficas REDATAM/XLS no requieren el extra para
+descargar, pero sí para leer los resultados en DataFrames.
 
 ## Inicio rápido
 
@@ -380,6 +398,8 @@ Las URLs de descarga siguen un patrón predecible: `https://proyectos.inei.gob.p
 
 El detalle crítico de implementación es la codificación: los nombres de encuestas que contienen caracteres Windows-1252 (como el en-dash `\x96` en los nombres de encuestas EPEN) deben codificarse usando la convención `escape()` de JavaScript (`%96`), no la codificación percent UTF-8 por defecto de Python (`%C2%96`). La codificación de formularios estándar de `requests` falla silenciosamente — el servidor devuelve HTML vacío sin error.
 
+Las instrucciones para ejecutar pruebas están en [docs/testing.md](docs/testing.md).
+
 ## Licencia
 
 MIT
@@ -409,11 +429,29 @@ This package handles all of that.
 ## Install
 
 ```bash
-pip install inei-microdatos              # catalog, downloads, and search
-pip install "inei-microdatos[pandas]"    # + DataFrame readers (CSV, STATA, SPSS, XLSX)
+pip install "inei-microdatos[pandas]"    # recommended for the analysis examples
+pip install inei-microdatos              # minimal: catalog, search, and original-file downloads
 ```
 
-Requires Python 3.9+. The base package does not depend on pandas. The `pandas` extra includes pandas, pyreadstat, and openpyxl.
+Requires Python 3.9+. The `pandas` extra includes pandas, pyreadstat, and openpyxl.
+
+**Installation change:** use `pip install "inei-microdatos[pandas]"` to retain
+DataFrame reading in new environments. The minimal installation no longer
+includes those three libraries. Upgrading the package does not uninstall
+previously installed dependencies.
+
+| Operation | Installation |
+|---|---|
+| Catalog, bundled variable search, geography coverage, and table listing | Base |
+| Original-file and documentation downloads, XLS validation, and `--dry-run` | Base |
+| `read_module()`, `read_catalog_entry()`, and CLI `read` without `--info` | `pandas` extra |
+| Downloads producing survey geographic subsets or census XLSX subsets | `pandas` extra |
+| Building indexes from STATA/SPSS files or XLSX workbooks | `pandas` extra |
+
+The extra enables the existing pandas readers; it does not add Polars readers.
+Use the minimal installation to download original files for other tools.
+REDATAM/XLS geographic queries do not require the extra for downloading, but
+reading the results into DataFrames does.
 
 ## Quick start
 
@@ -765,6 +803,8 @@ The INEI portal uses three AJAX endpoints behind cascading dropdowns:
 Download URLs follow a predictable pattern: `https://proyectos.inei.gob.pe/iinei/srienaho/descarga/{FORMAT}/{CODE}.zip`
 
 The critical implementation detail is encoding: survey names containing Windows-1252 characters (like the en-dash `\x96` in EPEN survey names) must be encoded using JavaScript's `escape()` convention (`%96`), not Python's default UTF-8 percent-encoding (`%C2%96`). Standard `requests` form encoding silently fails — the server returns empty HTML with no error.
+
+See [docs/testing.md](docs/testing.md) for development and test instructions.
 
 ## License
 
