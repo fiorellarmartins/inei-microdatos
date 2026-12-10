@@ -18,11 +18,13 @@ from inei_microdatos.reader import list_tables, read_catalog_entry, read_module
 from inei_microdatos.survey_geography import geography_capabilities, select_geography
 from inei_microdatos.variables import search as search_variables
 from inei_microdatos.variables import search_across_years
+from inei_microdatos.zip_extractor import ZipExtractor
 
 __version__ = "0.6.0"
 __all__ = [
     "LAYOUTS",
     "INEIClient",
+    "ZipExtractor",
     "build_catalog",
     "catalog_age",
     "download_data",

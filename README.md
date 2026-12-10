@@ -258,6 +258,32 @@ result = download_modules(catalog, dest="./data/", fmt="CSV", dry_run=True)
 result = download_docs(catalog, dest="./docs/", workers=4)
 ```
 
+### Extraer archivos ZIP
+
+```python
+from inei_microdatos import download_data, ZipExtractor
+
+# Descarga y extrae archivos de datos (CSV, DTA o SAV), sin los PDF.
+result = download_data(catalog, dest="./data/", fmt="CSV")
+print(result["extracted"], result["extraction_failed"])
+
+# O extrae un ZIP existente; keep_ext también acepta "csv".
+files = ZipExtractor(extract_dir="./extracted/", keep_ext=".csv").decompress("modulo.zip")
+```
+
+Se conserva el ZIP por defecto. `keep_zip=False` lo elimina solo después de
+una extracción exitosa. Las carpetas internas se aplanan; los nombres repetidos
+reciben sufijos (`data_1.csv`, `data_2.csv`) sin sobrescribir archivos existentes.
+Esto también aplica al repetir una extracción. Si falla un ZIP, se eliminan los
+archivos creados para ese ZIP y se conserva el original. En lotes, otros ZIP
+pueden haber terminado antes del error.
+
+`download_data` extrae cada ZIP en una carpeta con su mismo nombre, junto al
+archivo. Los contadores `ok`, `skipped`, `failed` y `bad_zip` describen la descarga;
+`extracted` y `extraction_failed` describen la extracción. Los archivos agregados
+XLS/XLSX obtenidos por fallback se descargan sin extraer. Para leer directamente
+sin crear archivos extraídos, utiliza `read_module`.
+
 ### Lectura
 
 ```python
@@ -663,6 +689,31 @@ result = download_modules(catalog, dest="./data/", fmt="CSV", dry_run=True)
 # Documentation
 result = download_docs(catalog, dest="./docs/", workers=4)
 ```
+
+### Extract ZIP files
+
+```python
+from inei_microdatos import download_data, ZipExtractor
+
+# Download and extract data files (CSV, DTA or SAV), excluding PDFs.
+result = download_data(catalog, dest="./data/", fmt="CSV")
+print(result["extracted"], result["extraction_failed"])
+
+# Or extract an existing ZIP; keep_ext also accepts "csv".
+files = ZipExtractor(extract_dir="./extracted/", keep_ext=".csv").decompress("module.zip")
+```
+
+ZIPs are retained by default. `keep_zip=False` removes a ZIP only after successful
+extraction. Archive folders are flattened; duplicate names receive suffixes
+(`data_1.csv`, `data_2.csv`) without overwriting existing files. This also applies
+to repeated extraction. If a ZIP fails, files created for that ZIP are removed
+and the original is retained. Other ZIPs in a batch may complete before an error.
+
+`download_data` extracts each ZIP into a same-named folder beside it. The `ok`,
+`skipped`, `failed` and `bad_zip` counts describe downloads; `extracted` and
+`extraction_failed` describe extraction. Aggregate XLS/XLSX fallback files are
+downloaded as-is. Use `read_module` to read directly without creating extracted
+files.
 
 ### Read
 

@@ -120,7 +120,11 @@ def download_data(
     extension is taken from the ZIP contents, so format fallback is respected.
     With ``keep_zip=False`` the ZIP is deleted: later runs download it again.
 
-    Returns the same counts as :func:`download_modules`.
+    Returns the download counts from :func:`download_modules`, plus ``extracted``
+    and ``extraction_failed`` archive counts. Extraction errors do not change the
+    download counts: a cached ZIP can download successfully but fail extraction.
+    Repeated calls create new suffixed files rather than replacing prior outputs.
+    Aggregate XLS/XLSX fallback files are downloaded as-is, without extraction.
     """
     fmt = fmt.upper()
     if fmt not in ("CSV", "STATA", "SPSS"):
@@ -132,6 +136,7 @@ def download_data(
         return _dry_run_report(tasks)
 
     stats = _run_downloads(tasks, workers, progress, desc=f"Downloading {fmt} data")
+    stats.update(extracted=0, extraction_failed=0)
     preferred = {"CSV": ".csv", "STATA": ".dta", "SPSS": ".sav"}[fmt]
     extensions = [preferred] + [
         ext for ext in (".csv", ".dta", ".sav") if ext != preferred
@@ -144,7 +149,11 @@ def download_data(
         seen.add(path)
         try:
             with zipfile.ZipFile(path) as archive:
-                names = [name.lower() for name in archive.namelist()]
+                names = [
+                    item.filename.lower()
+                    for item in archive.infolist()
+                    if not item.is_dir()
+                ]
             ext = next(
                 (e for e in extensions if any(n.endswith(e) for n in names)), None
             )
@@ -155,9 +164,16 @@ def download_data(
                 keep_ext=ext,
                 keep_zip=keep_zip,
             ).decompress(path)
-        except (OSError, ValueError, zipfile.BadZipFile):
-            stats["ok"] = max(0, stats["ok"] - 1)
-            stats["failed"] += 1
+        except (
+            OSError,
+            ValueError,
+            RuntimeError,
+            NotImplementedError,
+            zipfile.BadZipFile,
+        ):
+            stats["extraction_failed"] += 1
+        else:
+            stats["extracted"] += 1
 
     return stats
 
