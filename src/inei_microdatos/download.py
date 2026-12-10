@@ -170,6 +170,7 @@ def download_data(
             ValueError,
             RuntimeError,
             EOFError,
+            NotImplementedError,
             zipfile.BadZipFile,
             zlib.error,
         ):
