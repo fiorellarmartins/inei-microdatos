@@ -1,17 +1,23 @@
 """Verified survey geography, offline capabilities, and derived CSV subsets."""
+
 from __future__ import annotations
 
+import hashlib
+import io
+import json
+import zipfile
 from copy import deepcopy
 from functools import lru_cache
-import io
-import hashlib
-import json
 from pathlib import Path
-import zipfile
 
+from inei_microdatos._dependencies import assert_optional_import
 from inei_microdatos.census import CENSUS_VALUE
 from inei_microdatos.client import DOWNLOAD_BASE
-from inei_microdatos.geography import GeographyUnavailable, select_census_geography, validate_ubigeo
+from inei_microdatos.geography import (
+    GeographyUnavailable,
+    select_census_geography,
+    validate_ubigeo,
+)
 
 LEVELS = {2: "department", 4: "province", 6: "district"}
 MANIFEST = "geography.json"
@@ -140,20 +146,34 @@ def _row_codes(frame, spec, width=6):
 
 
 def _chunks(archive, spec, usecols=None):
+    assert_optional_import("pandas", extra="pandas", min_version="1.2")
     import pandas as pd
+
     with archive.open(spec["path"]) as stream:
-        yield from pd.read_csv(stream, encoding=spec["encoding"], sep=spec["delimiter"],
-                               dtype=str, keep_default_na=False, chunksize=25000, usecols=usecols)
+        yield from pd.read_csv(
+            stream,
+            encoding=spec["encoding"],
+            sep=spec["delimiter"],
+            dtype=str,
+            keep_default_na=False,
+            chunksize=25000,
+            usecols=usecols,
+        )
 
 
 def _parent_mapping(rule, spec, source_dir, width):
+    assert_optional_import("pandas", extra="pandas", min_version="1.2")
     import pandas as pd
+
     from inei_microdatos.download import _download_one
+
     key = (rule["survey_value"], rule["year"], rule["period"], spec["parent_code"])
     parent = _registry().get(key)
     if parent is None:
         raise ValueError("Unverified geographic dependency")
-    matches = [t for t in parent["tables"] if Path(t["path"]).name == spec["parent_table"]]
+    matches = [
+        t for t in parent["tables"] if Path(t["path"]).name == spec["parent_table"]
+    ]
     if len(matches) != 1 or matches[0]["method"] != "ubigeo":
         raise ValueError("Ambiguous geographic dependency")
     parent_spec = matches[0]
@@ -163,7 +183,9 @@ def _parent_mapping(rule, spec, source_dir, width):
         raise OSError(f"Could not download geographic dependency {spec['parent_code']}")
     keys, codes = [], []
     with zipfile.ZipFile(source) as archive:
-        for frame in _chunks(archive, parent_spec, [spec["parent_key"]] + parent_spec["columns"]):
+        for frame in _chunks(
+            archive, parent_spec, [spec["parent_key"]] + parent_spec["columns"]
+        ):
             keys.extend(frame[spec["parent_key"]].str.strip())
             codes.extend(_row_codes(frame, parent_spec, width))
     mapping = pd.Series(codes, index=keys, dtype="string")
@@ -174,33 +196,63 @@ def _parent_mapping(rule, spec, source_dir, width):
 
 def subset_survey_archive(source: Path, dest: Path, query: dict) -> str:
     """Stream a derived ZIP, retaining original values and reporting omissions."""
+    assert_optional_import("pandas", extra="pandas", min_version="1.2")
     code, rule = query["code"], query["rule"]
     level = LEVELS[len(code)]
-    report = {"version": 1, "ubigeo": code, "survey": rule["survey_value"], "year": rule["year"],
-              "period": rule["period"], "meaning": rule["meaning"], "source_url": query["url"],
-              "sources": rule["sources"], "tables": [], "omitted_tables": []}
+    report = {
+        "version": 1,
+        "ubigeo": code,
+        "survey": rule["survey_value"],
+        "year": rule["year"],
+        "period": rule["period"],
+        "meaning": rule["meaning"],
+        "source_url": query["url"],
+        "sources": rule["sources"],
+        "tables": [],
+        "omitted_tables": [],
+    }
     report["rule_fingerprint"] = rule_fingerprint(rule)
     mappings, total_selected = {}, 0
-    with zipfile.ZipFile(source) as archive, zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as output:
+    with (
+        zipfile.ZipFile(source) as archive,
+        zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as output,
+    ):
         known = {t["path"] for t in rule["tables"]}
         actual = {n for n in archive.namelist() if n.lower().endswith(".csv")}
         if actual != known:
-            raise ValueError("Official archive table list changed; geographic adapter needs review")
+            raise ValueError(
+                "Official archive table list changed; geographic adapter needs review"
+            )
         for spec in rule["tables"]:
             filename = Path(spec["path"]).name
             if level not in spec["levels"]:
-                report["omitted_tables"].append({"table": filename, "reason": spec.get("reason", "Unsupported geographic level")})
+                report["omitted_tables"].append(
+                    {
+                        "table": filename,
+                        "reason": spec.get("reason", "Unsupported geographic level"),
+                    }
+                )
                 continue
             mapping = None
             if spec["method"] == "join":
                 dep = (spec["parent_code"], spec["parent_table"], spec["parent_key"])
                 if dep not in mappings:
-                    mappings[dep] = _parent_mapping(rule, spec, source.parent, len(code))
+                    mappings[dep] = _parent_mapping(
+                        rule, spec, source.parent, len(code)
+                    )
                 mapping = mappings[dep]
-            info = {"file": filename, "method": spec["method"], "rows": 0, "source_rows": 0,
-                    "unlocated_rows": 0, "text_columns": spec["text_columns"]}
+            info = {
+                "file": filename,
+                "method": spec["method"],
+                "rows": 0,
+                "source_rows": 0,
+                "unlocated_rows": 0,
+                "text_columns": spec["text_columns"],
+            }
             if mapping is not None:
-                info["dependency"] = {k: spec[k] for k in ("parent_code", "parent_table", "parent_key")}
+                info["dependency"] = {
+                    k: spec[k] for k in ("parent_code", "parent_table", "parent_key")
+                }
             with output.open(filename, "w", force_zip64=True) as binary:
                 with io.TextIOWrapper(binary, encoding="utf-8", newline="") as stream:
                     first = True
@@ -208,8 +260,12 @@ def subset_survey_archive(source: Path, dest: Path, query: dict) -> str:
                         if mapping is None:
                             geographic = _row_codes(frame, spec, len(code))
                         else:
-                            geographic = frame[spec["columns"][0]].str.strip().map(mapping)
-                        mask = geographic.astype("string").str.startswith(code, na=False)
+                            geographic = (
+                                frame[spec["columns"][0]].str.strip().map(mapping)
+                            )
+                        mask = geographic.astype("string").str.startswith(
+                            code, na=False
+                        )
                         selected = frame.loc[mask]
                         selected.to_csv(stream, index=False, header=first)
                         first = False
@@ -219,9 +275,16 @@ def subset_survey_archive(source: Path, dest: Path, query: dict) -> str:
             total_selected += info["rows"]
             report["tables"].append(info)
         if not report["tables"]:
-            raise GeographyUnavailable("No tables support the requested geographic level")
-        report["status"] = ("partial" if any(t["unlocated_rows"] for t in report["tables"])
-                            or any(t["reason"] != "Reference table" for t in report["omitted_tables"])
-                            else "ok" if total_selected else "empty")
+            raise GeographyUnavailable(
+                "No tables support the requested geographic level"
+            )
+        report["status"] = (
+            "partial"
+            if any(t["unlocated_rows"] for t in report["tables"])
+            or any(t["reason"] != "Reference table" for t in report["omitted_tables"])
+            else "ok"
+            if total_selected
+            else "empty"
+        )
         output.writestr(MANIFEST, json.dumps(report, ensure_ascii=False, indent=2))
     return report["status"]

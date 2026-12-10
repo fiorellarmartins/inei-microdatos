@@ -6,16 +6,17 @@ import io
 import json
 import zipfile
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from typing import Optional, Union
 
+from inei_microdatos._dependencies import assert_optional_import
 from inei_microdatos.client import DOWNLOAD_BASE
 
 
 def read_module(
     source: Union[str, Path],
-    tables: Optional[List[str]] = None,
+    tables: Optional[list[str]] = None,
     fmt: Optional[str] = None,
-) -> Dict[str, "pandas.DataFrame"]:
+) -> dict[str, "pandas.DataFrame"]:
     """Read a module ZIP, XLSX workbook, or INEI HTML/SYLK XLS export.
 
     XLSX sheets retain every row (header=None) because census workbooks contain
@@ -33,12 +34,17 @@ def read_module(
         Dict mapping table name (without year suffix) to DataFrame.
         E.g. {"RECH0": df1, "RECH1": df2, ...}
     """
+    assert_optional_import("pandas", extra="pandas", min_version="1.2")
     import pandas as pd
 
     source = str(source)
 
     # If it's a download code (not a file path), download to a temp location
-    if not source.lower().endswith((".zip", ".xlsx", ".xls")) and "/" not in source and "\\" not in source:
+    if (
+        not source.lower().endswith((".zip", ".xlsx", ".xls"))
+        and "/" not in source
+        and "\\" not in source
+    ):
         source = _download_to_temp(source, fmt)
 
     path = Path(source)
@@ -47,11 +53,14 @@ def read_module(
 
     if path.suffix.lower() == ".xls":
         name = _legacy_table_name(path)
-        return {name: _read_legacy_excel(path)} if not tables or any(
-            t.lower() in name.lower() for t in tables
-        ) else {}
+        return (
+            {name: _read_legacy_excel(path)}
+            if not tables or any(t.lower() in name.lower() for t in tables)
+            else {}
+        )
 
     if path.suffix.lower() == ".xlsx":
+        assert_optional_import("openpyxl", extra="pandas", min_version="3.1")
         with pd.ExcelFile(path, engine="openpyxl") as workbook:
             return {
                 name: workbook.parse(name, header=None)
@@ -63,7 +72,11 @@ def read_module(
 
     with zipfile.ZipFile(path) as zf:
         data_files = _find_data_files(zf.namelist())
-        report = json.loads(zf.read("geography.json")) if "geography.json" in zf.namelist() else None
+        report = (
+            json.loads(zf.read("geography.json"))
+            if "geography.json" in zf.namelist()
+            else None
+        )
         report_tables = {t["file"]: t for t in report["tables"]} if report else {}
 
         for name, detected_fmt, table_name in data_files:
@@ -76,10 +89,18 @@ def read_module(
             use_fmt = fmt or detected_fmt
             if report and name in report_tables:
                 info = report_tables[name]
-                df = pd.read_csv(data, encoding="utf-8", low_memory=False,
-                                 dtype={c: "string" for c in info["text_columns"]})
-                df.attrs.update(ubigeo=report["ubigeo"], survey_year=report["year"],
-                                geography_report=report, geographic_rows=info)
+                df = pd.read_csv(
+                    data,
+                    encoding="utf-8",
+                    low_memory=False,
+                    dtype={c: "string" for c in info["text_columns"]},
+                )
+                df.attrs.update(
+                    ubigeo=report["ubigeo"],
+                    survey_year=report["year"],
+                    geography_report=report,
+                    geographic_rows=info,
+                )
             else:
                 df = _read_data(data, use_fmt, name)
             result[table_name] = df
@@ -95,7 +116,7 @@ def read_catalog_entry(
     fmt: str = "csv",
     dest: Optional[Union[str, Path]] = None,
     ubigeo: Optional[str] = None,
-) -> Dict[str, "pandas.DataFrame"]:
+) -> dict[str, "pandas.DataFrame"]:
     """Read data directly from a catalog entry, downloading as needed.
 
     Args:
@@ -110,10 +131,14 @@ def read_catalog_entry(
     Returns:
         Dict mapping table name to DataFrame.
     """
+    assert_optional_import("pandas", extra="pandas", min_version="1.2")
     year = str(year)
     if ubigeo is not None:
         from inei_microdatos.survey_geography import select_geography
-        scoped = dict(catalog_entry, years={year: catalog_entry.get("years", {}).get(year, {})})
+
+        scoped = dict(
+            catalog_entry, years={year: catalog_entry.get("years", {}).get(year, {})}
+        )
         if not scoped["years"][year]:
             raise ValueError(f"Year {year} not available")
         catalog_entry = select_geography([scoped], ubigeo)[0]
@@ -130,7 +155,9 @@ def read_catalog_entry(
             None,
         )
         if not period_data:
-            raise ValueError(f"Period '{period}' not found. Available: {list(year_data.keys())}")
+            raise ValueError(
+                f"Period '{period}' not found. Available: {list(year_data.keys())}"
+            )
     else:
         period_data = next(iter(year_data.values()))
 
@@ -142,34 +169,49 @@ def read_catalog_entry(
         raise ValueError("No matching modules found.")
 
     mod = mods[0]
-    from inei_microdatos.download import module_download, _download_one
+    from inei_microdatos.download import _download_one, module_download
 
     selected = module_download(mod, fmt)
     if not selected:
         raise ValueError(f"No download available for module {mod['module_name']}")
     url, code, actual_fmt, extension = selected
+    actual_fmt = actual_fmt.lower()
+    if actual_fmt == "spss":
+        assert_optional_import("pyreadstat", extra="pandas", min_version="1.0")
+    elif actual_fmt == "xlsx":
+        assert_optional_import("openpyxl", extra="pandas", min_version="3.1")
 
     if dest:
         dest_path = Path(dest) / f"{code}{extension}"
     else:
         import tempfile
-        dest_path = Path(tempfile.gettempdir()) / "inei_microdatos" / f"{code}{extension}"
+
+        dest_path = (
+            Path(tempfile.gettempdir()) / "inei_microdatos" / f"{code}{extension}"
+        )
 
     status = _download_one(url, dest_path)
     if status == "unavailable":
         from inei_microdatos.geography import GeographyUnavailable
-        raise GeographyUnavailable(f"Module {mod['module_name']} has no tables for ubigeo {mod['geography']['code']}")
+
+        raise GeographyUnavailable(
+            f"Module {mod['module_name']} has no tables for ubigeo {mod['geography']['code']}"
+        )
     if status not in ("ok", "skipped", "empty", "partial"):
         raise OSError(f"Could not download module {mod['module_name']}: {status}")
 
     frames = read_module(dest_path, fmt=actual_fmt.lower())
     if mod.get("geography", {}).get("names"):
         for frame in frames.values():
-            frame.attrs.update(ubigeo=mod["geography"]["code"], census_year=year, geography=mod["geography"]["names"])
+            frame.attrs.update(
+                ubigeo=mod["geography"]["code"],
+                census_year=year,
+                geography=mod["geography"]["names"],
+            )
     return frames
 
 
-def list_tables(source: Union[str, Path]) -> List[dict]:
+def list_tables(source: str | Path) -> list[dict]:
     """List data files inside a ZIP, XLSX sheets, or the table in an INEI XLS export.
 
     Returns:
@@ -177,37 +219,54 @@ def list_tables(source: Union[str, Path]) -> List[dict]:
     """
     path = Path(source)
     if path.suffix.lower() == ".xls":
-        _read_legacy_excel(path)  # Reject error pages disguised as Excel.
+        if not _valid_legacy_excel(path):  # Reject error pages disguised as Excel.
+            raise ValueError("No census table in Excel export")
         name = _legacy_table_name(path)
-        return [{"name": name, "format": "xls",
-                 "size_bytes": path.stat().st_size, "full_path": name}]
+        return [
+            {
+                "name": name,
+                "format": "xls",
+                "size_bytes": path.stat().st_size,
+                "full_path": name,
+            }
+        ]
     if path.suffix.lower() == ".xlsx":
         from xml.etree import ElementTree as ET
+
         with zipfile.ZipFile(path) as workbook:
             root = ET.fromstring(workbook.read("xl/workbook.xml"))
             rels = ET.fromstring(workbook.read("xl/_rels/workbook.xml.rels"))
             targets = {rel.attrib["Id"]: rel.attrib["Target"] for rel in rels}
             result = []
             for sheet in root.findall(".//{*}sheet"):
-                rel_id = sheet.attrib["{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"]
+                rel_id = sheet.attrib[
+                    "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+                ]
                 target = targets[rel_id]
-                target = target.lstrip("/") if target.startswith("/") else "xl/" + target
-                result.append({
-                    "name": sheet.attrib["name"], "format": "xlsx",
-                    "size_bytes": workbook.getinfo(target).file_size,
-                    "full_path": target,
-                })
+                target = (
+                    target.lstrip("/") if target.startswith("/") else "xl/" + target
+                )
+                result.append(
+                    {
+                        "name": sheet.attrib["name"],
+                        "format": "xlsx",
+                        "size_bytes": workbook.getinfo(target).file_size,
+                        "full_path": target,
+                    }
+                )
             return result
     result = []
     with zipfile.ZipFile(path) as zf:
         for name, detected_fmt, table_name in _find_data_files(zf.namelist()):
             info = zf.getinfo(name)
-            result.append({
-                "name": table_name,
-                "format": detected_fmt,
-                "size_bytes": info.file_size,
-                "full_path": name,
-            })
+            result.append(
+                {
+                    "name": table_name,
+                    "format": detected_fmt,
+                    "size_bytes": info.file_size,
+                    "full_path": name,
+                }
+            )
     return result
 
 
@@ -227,14 +286,10 @@ def _legacy_table_name(path: Path) -> str:
         return "REDATAM" if stream.read(3) == b"ID;" else "tabDetalle"
 
 
-def _read_sylk(text: str):
-    """Read the cell-value records in INEI exports without executing formulas.
-
-    Preserve title, blank, heading and footer rows. Formatting records and the
-    unreliable declared dimensions are ignored; unsupported cell records fail.
-    """
+def _parse_sylk(text: str) -> tuple[dict, int, int]:
+    """Parse SYLK cell-value records without pandas or formula execution."""
     import re
-    import pandas as pd
+
     if not text.rstrip().endswith("\nE"):
         raise ValueError("Incomplete SYLK export")
     cells = {}
@@ -253,7 +308,7 @@ def _read_sylk(text: str):
         if x < 1 or y < 1 or x > 256 or y > 65536:
             raise ValueError("Invalid SYLK cell coordinates")
         if value.startswith('"') and value.endswith('"'):
-            value = value[1:-1].replace('""', '"').replace(';;', ';')
+            value = value[1:-1].replace('""', '"').replace(";;", ";")
         elif re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?", value):
             value = float(value)
         else:
@@ -265,30 +320,83 @@ def _read_sylk(text: str):
     cols = max(col for row, col in cells) + 1
     if rows * cols > 1_000_000:
         raise ValueError("SYLK frequency table is too large")
+    return cells, rows, cols
+
+
+def _read_sylk(text: str):
+    """Read the cell-value records in INEI exports without executing formulas.
+
+    Preserve title, blank, heading and footer rows. Formatting records and the
+    unreliable declared dimensions are ignored; unsupported cell records fail.
+    """
+    assert_optional_import("pandas", extra="pandas", min_version="1.2")
+    import pandas as pd
+
+    cells, rows, cols = _parse_sylk(text)
     frame = pd.DataFrame(index=range(rows), columns=range(cols), dtype=object)
     for (row, col), value in cells.items():
         frame.iat[row, col] = value
     return frame
 
 
+def _legacy_excel_text(path: Path) -> str:
+    """Decode an INEI HTML/SYLK export and reject HTML error pages."""
+    import re
+
+    text = path.read_bytes().decode("cp1252")
+    if not text.startswith("ID;") and re.search(
+        r"(?:Microsoft OLE DB|ADODB|Active Server Pages).*error", text, re.I | re.S
+    ):
+        raise ValueError("INEI returned an error page instead of a census table")
+    return text
+
+
+def _valid_legacy_excel(path: Path) -> bool:
+    """Validate an INEI XLS export without pandas."""
+    from lxml import etree, html
+
+    try:
+        text = _legacy_excel_text(path)
+        if text.startswith("ID;"):
+            _parse_sylk(text)
+            return True
+        document = html.fromstring(text)
+        tables = document.xpath("descendant-or-self::table[@id='tabDetalle']")
+        # Inspect actual cells in the intended table. A matching tag alone can
+        # be an empty export, a comment, or a different table's ID prefix.
+        return any(
+            cell.text_content().strip()
+            for table in tables
+            for cell in table.xpath(
+                "./tr/td | ./tr/th | ./thead/tr/td | ./thead/tr/th | "
+                "./tbody/tr/td | ./tbody/tr/th | ./tfoot/tr/td | ./tfoot/tr/th"
+            )
+        )
+    except (ValueError, OSError, etree.ParserError):
+        return False
+
+
 def _read_legacy_excel(path: Path):
     """Read INEI HTML or SYLK Excel exports, preserving heading rows."""
+    assert_optional_import("pandas", extra="pandas", min_version="1.2")
     import re
+
     import pandas as pd
-    text = path.read_bytes().decode("cp1252")
+
+    text = _legacy_excel_text(path)
     if text.startswith("ID;"):
         return _read_sylk(text)
-    if re.search(r"(?:Microsoft OLE DB|ADODB|Active Server Pages).*error", text, re.I | re.S):
-        raise ValueError("INEI returned an error page instead of a census table")
     # Prevent pandas from promoting the multirow heading to column labels.
     text = re.sub(r"<(/?)thead\b", r"<\1tbody", text, flags=re.I)
-    frames = pd.read_html(io.StringIO(text), attrs={"id": "tabDetalle"}, header=None, flavor="lxml")
+    frames = pd.read_html(
+        io.StringIO(text), attrs={"id": "tabDetalle"}, header=None, flavor="lxml"
+    )
     if not frames or frames[0].empty:
         raise ValueError("No census table in Excel export")
     return frames[0]
 
 
-def _find_data_files(names: List[str]) -> List[tuple]:
+def _find_data_files(names: list[str]) -> list[tuple]:
     """Return (zip_path, format, table_name) for each data file."""
     results = []
     for name in names:
@@ -300,7 +408,11 @@ def _find_data_files(names: List[str]) -> List[tuple]:
                 # Remove common year suffixes like _2024, _2023
                 table = basename
                 for suffix_len in [5, 6]:  # _2024 or _02024
-                    if len(table) > suffix_len and table[-suffix_len] == "_" and table[-suffix_len + 1:].isdigit():
+                    if (
+                        len(table) > suffix_len
+                        and table[-suffix_len] == "_"
+                        and table[-suffix_len + 1 :].isdigit()
+                    ):
                         table = table[:-suffix_len]
                         break
                 results.append((name, fmt, table))
@@ -310,9 +422,12 @@ def _find_data_files(names: List[str]) -> List[tuple]:
 
 def _read_data(data: io.BytesIO, fmt: str, name: str) -> "pandas.DataFrame":
     """Read a data buffer into a DataFrame."""
+    assert_optional_import("pandas", extra="pandas", min_version="1.2")
     import pandas as pd
 
     fmt = fmt.lower()
+    if fmt == "spss":
+        assert_optional_import("pyreadstat", extra="pandas", min_version="1.0")
     if fmt == "csv":
         # INEI CSVs are UTF-8 with BOM, comma-separated
         try:
@@ -334,6 +449,7 @@ def _read_data(data: io.BytesIO, fmt: str, name: str) -> "pandas.DataFrame":
         except Exception:
             # read_spss doesn't accept BytesIO in older pandas, write to temp
             import tempfile
+
             with tempfile.NamedTemporaryFile(suffix=".sav", delete=False) as tmp:
                 tmp.write(data.read())
                 tmp_path = tmp.name

@@ -54,6 +54,10 @@ cuestionarios de ENAPRES y ENA de 2024. Los enlaces oficiales específicos está
 
 ### Descargar y leer
 
+Instala `pip install "inei-microdatos[pandas]"` para crear subconjuntos de
+encuestas, filtrar libros censales XLSX o leer DataFrames. La consulta de
+cobertura y `--dry-run` funcionan con la instalación mínima.
+
 ```bash
 inei-microdatos download --survey endes --year-min 2024 --year-max 2024 --ubigeo 150101 --dest ./data/
 inei-microdatos download --survey enapres --year-min 2024 --year-max 2024 --ubigeo 01 --dest ./data/
@@ -133,6 +137,10 @@ sí solo. Agrega pruebas de ceros iniciales, relaciones, niveles no disponibles 
 cambios de esquema, además de una comprobación con los archivos oficiales.
 
 ## English
+
+Install `pip install "inei-microdatos[pandas]"` to create survey subsets,
+filter census XLSX workbooks, or read DataFrames. Coverage queries and
+`--dry-run` work with the minimal installation.
 
 Since **0.5.0**, `--ubigeo` / `ubigeo=` select departments (2 digits), provinces
 (4), or districts (6) for verified datasets. Keep leading zeros, e.g. `010101`.

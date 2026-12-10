@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
-from functools import lru_cache
-from itertools import islice, chain
-from pathlib import Path
 import re
 import unicodedata
+from copy import deepcopy
+from functools import lru_cache
+from itertools import chain, islice
+from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 from xml.etree import ElementTree as ET
 
 import requests
 from lxml import html
 
-from inei_microdatos.census import CENSUS_VALUE, CENSUS_2007
+from inei_microdatos._dependencies import assert_optional_import
+from inei_microdatos.census import CENSUS_2007, CENSUS_VALUE
 
 
 class GeographyUnavailable(ValueError):
@@ -252,15 +253,20 @@ def subset_rows(rows, geography: dict):
 
 def subset_workbook(source: Path, dest: Path, geography: dict) -> None:
     """Create a derived XLSX with source values, headers and geographic blocks."""
-    from openpyxl import load_workbook, Workbook
+    assert_optional_import("openpyxl", extra="pandas", min_version="3.1")
+    from openpyxl import Workbook, load_workbook
+
     source_book = load_workbook(source, read_only=True, data_only=True)
     result = Workbook(write_only=True)
     try:
         for sheet in source_book:
             iterator = sheet.iter_rows(values_only=True)
             first_rows = list(islice(iterator, 5))
-            if not any(isinstance(value, str) and re.match(r"^\s*CUADRO\b", value, re.I)
-                       for row in first_rows for value in row):
+            if not any(
+                isinstance(value, str) and re.match(r"^\s*CUADRO\b", value, re.I)
+                for row in first_rows
+                for value in row
+            ):
                 continue  # Presentation notes and annexes are not geographic tables.
             rows = subset_rows(chain(first_rows, iterator), geography)
             if not rows:
@@ -269,9 +275,13 @@ def subset_workbook(source: Path, dest: Path, geography: dict) -> None:
             for row in rows:
                 out.append(row)
         if not result.sheetnames:
-            raise GeographyUnavailable(f"No tables for ubigeo {geography['code']} in {source.name}")
-        result.properties.description = (f"Derived geographic subset; census {geography['year']}; "
-                                         f"ubigeo {geography['code']}; {' / '.join(geography['names'])}")
+            raise GeographyUnavailable(
+                f"No tables for ubigeo {geography['code']} in {source.name}"
+            )
+        result.properties.description = (
+            f"Derived geographic subset; census {geography['year']}; "
+            f"ubigeo {geography['code']}; {' / '.join(geography['names'])}"
+        )
         result.save(dest)
     finally:
         source_book.close()

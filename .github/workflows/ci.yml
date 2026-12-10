@@ -15,15 +15,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
+      - uses: astral-sh/setup-uv@v6
 
-      - name: Install package
+      - name: Install package with readers
         run: |
-          pip install --upgrade pip
-          pip install pyreadstat --only-binary=:all: || pip install pyreadstat
-          pip install -e ".[test]"
+          uv venv --python ${{ matrix.python-version }}
+          uv pip install -e ".[test,pandas]"
 
       - name: Run tests
-        run: pytest tests/ -v
+        run: .venv/bin/python -m pytest tests/ -v
+
+  minimal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install package without readers
+        run: |
+          uv venv --python 3.11
+          uv pip install -e ".[test]"
+
+      - name: Check optional dependencies are absent
+        run: |
+          .venv/bin/python -c "import importlib.util, inei_microdatos; assert importlib.util.find_spec('pandas') is None; assert importlib.util.find_spec('pyreadstat') is None; assert importlib.util.find_spec('openpyxl') is None"
+
+      - name: Run optional dependency tests
+        run: .venv/bin/python -m pytest tests/test_optional_dependencies.py -v

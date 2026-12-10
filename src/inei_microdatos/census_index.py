@@ -6,9 +6,12 @@ import re
 import tempfile
 from pathlib import Path
 
+from inei_microdatos._dependencies import assert_optional_import
+
 
 def workbook_tables(path: Path) -> list[dict]:
     """Read titles from the first rows, without indexing observations or totals."""
+    assert_optional_import("openpyxl", extra="pandas", min_version="3.1")
     from openpyxl import load_workbook
 
     tables = []
@@ -24,8 +27,14 @@ def workbook_tables(path: Path) -> list[dict]:
                             if re.match(r"^CUADRO\b", value, re.I):
                                 titles.append(value)
                 if titles:
-                    tables.append({"name": sheet.title, "label": " ".join(dict.fromkeys(titles)),
-                                   "kind": "table", "table": sheet.title})
+                    tables.append(
+                        {
+                            "name": sheet.title,
+                            "label": " ".join(dict.fromkeys(titles)),
+                            "kind": "table",
+                            "table": sheet.title,
+                        }
+                    )
         finally:
             workbook.close()
     if not tables:

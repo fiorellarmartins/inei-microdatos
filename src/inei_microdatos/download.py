@@ -5,13 +5,14 @@ from __future__ import annotations
 import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Optional
 from threading import Lock, RLock
+from typing import Literal, Optional
 
 import requests
 from tqdm import tqdm
 
-from inei_microdatos.client import DOWNLOAD_BASE, BASE_URL
+from inei_microdatos._dependencies import assert_optional_import
+from inei_microdatos.client import DOWNLOAD_BASE
 
 _TIMEOUT = 120
 _CHUNK = 8192
@@ -22,17 +23,17 @@ _PATH_LOCKS_GUARD = Lock()
 # Folder layout presets.
 # Placeholders: {survey}, {year}, {period}, {code}, {module_name}, {format}
 LAYOUTS = {
-    "default":  "{survey}/{year}/{period}/{code}.zip",
-    "flat":     "{survey}/{code}.zip",
-    "by-year":  "{survey}/{year}/{code}.zip",
-    "by-format":"{format}/{survey}/{year}/{code}.zip",
+    "default": "{survey}/{year}/{period}/{code}.zip",
+    "flat": "{survey}/{code}.zip",
+    "by-year": "{survey}/{year}/{code}.zip",
+    "by-format": "{format}/{survey}/{year}/{code}.zip",
 }
 
 
 def download_modules(
     catalog: list[dict],
     dest: str | Path,
-    fmt: str = "CSV",
+    fmt: Literal["CSV", "STATA", "SPSS", "XLSX", "XLS"] = "CSV",
     fallback: bool = True,
     layout: str = "default",
     workers: int = 4,
@@ -62,15 +63,23 @@ def download_modules(
     """
     fmt = fmt.upper()
     if fmt not in ("CSV", "STATA", "SPSS", "XLSX", "XLS"):
-        raise ValueError(f"Invalid format: {fmt}. Must be CSV, STATA, SPSS, XLSX, or XLS.")
+        raise ValueError(
+            f"Invalid format: {fmt}. Must be CSV, STATA, SPSS, XLSX, or XLS."
+        )
 
     template = LAYOUTS.get(layout, layout)
     if ubigeo is not None:
         from inei_microdatos.survey_geography import select_geography
+
         catalog = select_geography(catalog, ubigeo)
     tasks = _collect_module_tasks(catalog, dest, fmt, fallback, template)
     if dry_run:
         return _dry_run_report(tasks)
+    kinds = {url.get("kind") for url, _ in tasks if isinstance(url, dict)}
+    if "survey_geography" in kinds:
+        assert_optional_import("pandas", extra="pandas", min_version="1.2")
+    if "census_geography" in kinds:
+        assert_optional_import("openpyxl", extra="pandas", min_version="3.1")
     return _run_downloads(tasks, workers, progress, desc=f"Downloading {fmt}")
 
 
@@ -234,16 +243,16 @@ def _run_downloads(
 
 def _valid_download(path: Path) -> bool:
     if path.suffix.lower() == ".xls":
-        from inei_microdatos.reader import _read_legacy_excel
-        try:
-            return not _read_legacy_excel(path).empty
-        except (ValueError, OSError):
-            return False
+        from inei_microdatos.reader import _valid_legacy_excel
+
+        return _valid_legacy_excel(path)
     if not zipfile.is_zipfile(path):
         return False
     if path.suffix.lower() == ".xlsx":
         with zipfile.ZipFile(path) as workbook:
-            return {"[Content_Types].xml", "xl/workbook.xml"}.issubset(workbook.namelist())
+            return {"[Content_Types].xml", "xl/workbook.xml"}.issubset(
+                workbook.namelist()
+            )
     return True
 
 

@@ -2,6 +2,10 @@
 
 # Censos de Población y Vivienda
 
+La descarga de originales XLS/XLSX y el listado de tablas funcionan con la
+instalación mínima. Para leer DataFrames, filtrar libros XLSX por geografía o
+crear índices de esos libros, instala `pip install "inei-microdatos[pandas]"`.
+
 Un solo dataset, con la misma jerarquía del resto del catálogo:
 **censo → año → periodo `Unico` → módulos**. Usa `censo`, `cpv` o
 `censo-poblacion`. Los alias por año (`censo2017`, `cpv2025`, etc.) filtran esa
@@ -159,6 +163,10 @@ el filtro no añade ese detalle a los demás cuadros.
 [Back to README](../README.md#english)
 
 # Population and Housing Censuses
+
+Original XLS/XLSX downloads and table listing work with the minimal install.
+To read DataFrames, geographically filter XLSX workbooks, or build indexes from
+those workbooks, install `pip install "inei-microdatos[pandas]"`.
 
 One dataset, using the catalog's existing hierarchy:
 **censo → year → `Unico` period → modules**. Use `censo`, `cpv`, or
