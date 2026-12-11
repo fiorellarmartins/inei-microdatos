@@ -9,7 +9,11 @@ from pathlib import Path
 from typing import Optional
 
 from inei_microdatos._dependencies import assert_optional_import
+from inei_microdatos._network import force_ipv4
 from inei_microdatos.client import DOWNLOAD_BASE
+
+# INEI only answers on IPv4; see _network.py.
+force_ipv4()
 
 _BUNDLED_INDEX = Path(__file__).parent / "data" / "variable_index.json.gz"
 _USER_INDEX = Path.home() / ".inei-microdatos" / "variable_index.json.gz"

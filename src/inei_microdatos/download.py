@@ -13,10 +13,15 @@ import requests
 from tqdm import tqdm
 
 from inei_microdatos._dependencies import assert_optional_import
+from inei_microdatos._network import force_ipv4
 from inei_microdatos.client import DOWNLOAD_BASE
 from inei_microdatos.zip_extractor import ZipExtractor
 
-_TIMEOUT = 120
+# INEI only answers on IPv4; see _network.py.
+force_ipv4()
+
+# (connect, read) seconds — INEI files are large but the connect must be quick.
+_TIMEOUT = (10, 120)
 _CHUNK = 8192
 _MAX_RETRIES = 3
 _PATH_LOCKS = {}

@@ -8,6 +8,11 @@ from urllib.parse import urlencode, urljoin, urlsplit
 import requests
 from lxml import html
 
+from inei_microdatos._network import force_ipv4
+
+# INEI only answers on IPv4; see _network.py.
+force_ipv4()
+
 ENGINE = "http://censos1.inei.gob.pe/cgibin/RpWebEngine.exe/Frequency"
 GROUPS = {"FREQVIV": "Vivienda", "FREQHOG": "Hogar", "FREQPER": "Población"}
 # The legacy service uses temporary server files. Keep each export sequence

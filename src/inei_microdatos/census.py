@@ -11,6 +11,11 @@ from urllib.parse import quote, urljoin, urlencode
 
 import requests
 
+from inei_microdatos._network import force_ipv4
+
+# INEI only answers on IPv4; see _network.py.
+force_ipv4()
+
 CENSUS_LABEL = "CENSOS NACIONALES DE POBLACIÓN Y VIVIENDA"
 CENSUS_VALUE = "CPV"
 CENSUS_YEARS = (1981, 1993, 2005, 2007, 2017, 2025)

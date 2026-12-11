@@ -15,7 +15,11 @@ import requests
 from lxml import html
 
 from inei_microdatos._dependencies import assert_optional_import
+from inei_microdatos._network import force_ipv4
 from inei_microdatos.census import CENSUS_2007, CENSUS_VALUE
+
+# INEI only answers on IPv4; see _network.py.
+force_ipv4()
 
 
 class GeographyUnavailable(ValueError):
