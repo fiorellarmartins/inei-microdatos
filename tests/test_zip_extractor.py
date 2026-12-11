@@ -166,7 +166,7 @@ def test_download_data_extracts_only_data(tmp_path, monkeypatch):
 
     _mock_download(monkeypatch, zip_file.read_bytes())
     dest = tmp_path / "downloads"
-    stats = download_data(_catalog(), dest, progress=False)
+    stats = download_data(_catalog(), dest, progress=False, keep_zip=True)
 
     assert stats["ok"] == 1
     zip_path = dest / "Survey" / "2025" / "Unico" / "TEST.zip"

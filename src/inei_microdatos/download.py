@@ -124,7 +124,8 @@ def download_data(
 
     Each ZIP is extracted into a folder named after it, next to the ZIP. The
     extension is taken from the ZIP contents, so format fallback is respected.
-    With ``keep_zip=False`` the ZIP is deleted: later runs download it again.
+    With ``keep_zip=False`` (the default) the ZIP is deleted after successful
+    extraction: later runs download it again.
 
     Returns the download counts from :func:`download_modules`, plus ``extracted``
     and ``extraction_failed`` archive counts. Extraction errors do not change the
