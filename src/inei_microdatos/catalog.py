@@ -256,6 +256,9 @@ def filter_catalog(
     Numeric codes such as 1 and "01" match the same module. When filtering by
     module, omit periods without matches and preserve the original catalog.
 
+    When ``modules`` is given, only those modules are kept, and surveys, years
+    and periods left without modules are dropped.
+
     Raises:
         LookupError: If ``raise_if_empty`` is True and nothing matches.
     """
