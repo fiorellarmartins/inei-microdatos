@@ -249,11 +249,15 @@ def filter_catalog(
     year_max: Optional[int] = None,
     period: Optional[str] = None,
     modules: Optional[Iterable[str | int]] = None,
+    raise_if_empty: bool = True,
 ) -> list[dict]:
     """Filter by survey, year range, period and optional module codes.
 
     Numeric codes such as 1 and "01" match the same module. When filtering by
     module, omit periods without matches and preserve the original catalog.
+
+    Raises:
+        LookupError: If ``raise_if_empty`` is True and nothing matches.
     """
     from inei_microdatos.aliases import resolve_alias, ALIAS_YEARS
 
@@ -306,6 +310,16 @@ def filter_catalog(
         if filtered_years:
             result.append({**entry, "years": filtered_years})
 
+    if raise_if_empty and not result:
+        filters = {
+            "survey": survey,
+            "year_min": year_min,
+            "year_max": year_max,
+            "period": period,
+            "modules": list(modules) if modules is not None else None,
+        }
+        applied = {k: v for k, v in filters.items() if v is not None}
+        raise LookupError(f"No catalog entries match the filters: {applied}")
     return result
 
 
