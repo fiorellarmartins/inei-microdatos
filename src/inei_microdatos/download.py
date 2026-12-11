@@ -118,7 +118,7 @@ def download_data(
     workers: int = 4,
     progress: bool = True,
     dry_run: bool = False,
-    keep_zip: bool = True,
+    keep_zip: bool = False,
 ) -> dict[str, int]:
     """Download module data and extract only the data files (no PDFs).
 
