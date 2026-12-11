@@ -36,7 +36,7 @@ def test_bundled_census(census):
     assert census[0]["data_kind"] == "aggregate_tables"
     assert census[0]["geography"]["code"] == "00"
     assert filter_catalog(census, survey="cpv2025") == census
-    assert filter_catalog(census, year_max=2024) == []
+    assert filter_catalog(census, year_max=2024, raise_if_empty=False) == []
     mods = census[0]["years"]["2025"]["Unico"]["modules"]
     assert len(mods) == 11
     assert len({m["module_code"] for m in mods}) == len(mods)
@@ -155,7 +155,7 @@ def test_unified_census_years_and_aliases():
     assert set(entries[0]["years"]) == {"1981", "1993", "2005", "2007", "2017", "2025"}
     for alias, year in [("censo2017", "2017"), ("cpv2007", "2007"), ("censo2025", "2025")]:
         assert list(filter_catalog(entries, survey=alias)[0]["years"]) == [year]
-    assert filter_catalog(entries, survey="cpv2017", year_min=2025) == []
+    assert filter_catalog(entries, survey="cpv2017", year_min=2025, raise_if_empty=False) == []
     assert list(filter_catalog(entries, survey="censo", year_min=2017)[0]["years"]) == ["2017", "2025"]
     for year in ("1981", "1993", "2005"):
         period = entries[0]["years"][year]["Unico"]
