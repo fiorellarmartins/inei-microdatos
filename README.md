@@ -420,6 +420,10 @@ MIT
 
 Programmatic access to Peru's [INEI microdata portal](https://proyectos.inei.gob.pe/microdatos/). Download survey microdata, census files, and documentation without clicking through the portal's dropdowns.
 
+**ENAHO example.** Use the 2022–2024 household survey files to create three charts on poverty in Peru by year, household size, and place of residence.
+
+![Side-by-side demo of the INEI portal at 5× and inei-microdatos at 1× downloading the same files and producing three charts.](docs/assets/demo-enaho-en.gif)
+
 The portal hosts **67 surveys**, **5,900+ downloadable modules**, and **8,100+ documentation files** spanning from 1994 to 2025 — covering household surveys (ENAHO), demographic and health surveys (ENDES), employment surveys (EPEN), agricultural censuses (CENAGRO), economic surveys (EEA), and dozens more.
 
 Includes a **pre-built variable index** with **551,000+ variables** from 3,700+ modules for searching variables by name or description without downloading data.
