@@ -6,8 +6,6 @@
 
 Acceso programático al [portal de microdatos del INEI](https://proyectos.inei.gob.pe/microdatos/). Descarga microdatos de encuestas, censos y documentación sin navegar los dropdowns del portal.
 
-**Ejemplo con la ENAHO.** Del portal del INEI a tres gráficos sobre pobreza en los hogares del Perú con datos de 2022 a 2024.
-
 ![Comparación del portal del INEI a 5× e inei-microdatos a 1× para descargar los mismos archivos y generar tres gráficos.](docs/assets/demo-enaho-es.gif)
 
 El portal alberga **67 encuestas**, **5,900+ módulos descargables** y **8,100+ archivos de documentación** desde 1994 hasta 2025 — incluyendo encuestas de hogares (ENAHO), encuestas demográficas y de salud (ENDES), encuestas de empleo (EPEN), censos agropecuarios (CENAGRO), encuestas económicas (EEA) y decenas más.
@@ -419,8 +417,6 @@ MIT
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?logo=ko-fi)](https://ko-fi.com/fiorellarmartins)
 
 Programmatic access to Peru's [INEI microdata portal](https://proyectos.inei.gob.pe/microdatos/). Download survey microdata, census files, and documentation without clicking through the portal's dropdowns.
-
-**ENAHO example.** Use the 2022–2024 household survey files to create three charts on poverty in Peru by year, household size, and place of residence.
 
 ![Side-by-side demo of the INEI portal at 5× and inei-microdatos at 1× downloading the same files and producing three charts.](docs/assets/demo-enaho-en.gif)
 
