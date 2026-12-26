@@ -203,6 +203,33 @@ def test_download_data_separates_extraction_errors_from_download_counts(tmp_path
     assert (dest / "Survey" / "2025" / "Unico" / "TEST.zip").exists()
 
 
+def test_download_data_continues_after_corrupt_deflate_stream(tmp_path):
+    from inei_microdatos import download_data
+
+    catalog = _catalog("BAD")
+    period = catalog[0]["years"]["2025"]["Unico"]
+    period["modules"].extend(_catalog("GOOD")[0]["years"]["2025"]["Unico"]["modules"])
+    folder = tmp_path / "Survey" / "2025" / "Unico"
+    folder.mkdir(parents=True)
+    bad = folder / "BAD.zip"
+    with zipfile.ZipFile(bad, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("bad.csv", "broken")
+    # Set the reserved DEFLATE block type, leaving the ZIP directory intact.
+    with bad.open("r+b") as stream:
+        stream.seek(30 + len("bad.csv"))  # local file header and filename
+        stream.write(b"\x07")
+    good = make_zip(folder / "GOOD.zip", [("good.csv", "valid")])
+
+    stats = download_data(catalog, tmp_path, progress=False, keep_zip=False)
+
+    assert stats["skipped"] == 2
+    assert stats["extraction_failed"] == stats["extracted"] == 1
+    assert bad.exists()
+    assert not (folder / "BAD" / "bad.csv").exists()
+    assert not good.exists()
+    assert (folder / "GOOD" / "good.csv").read_text() == "valid"
+
+
 def test_download_data_uses_actual_fallback_extension(tmp_path, monkeypatch):
     from inei_microdatos import download_data
 

@@ -2,6 +2,7 @@
 
 import json
 import tempfile
+from copy import deepcopy
 from pathlib import Path
 
 from inei_microdatos.catalog import (
@@ -88,6 +89,32 @@ def test_filter_by_period():
     result = filter_catalog(SAMPLE_CATALOG, period="Anual")
     assert len(result) == 1
     assert "ENAHO" in result[0]["label"]
+
+
+def test_module_filters_are_independent():
+    catalog = deepcopy(SAMPLE_CATALOG)
+    first = filter_catalog(catalog, survey="ENDES", modules=[1629])
+    second = filter_catalog(catalog, survey="ENDES", modules=["1630"])
+
+    assert catalog == SAMPLE_CATALOG
+    for result, code in [(first, "1629"), (second, "1630")]:
+        assert list(result[0]["years"]) == ["2024"]
+        period = result[0]["years"]["2024"]["Unico"]
+        assert [m["module_code"] for m in period["modules"]] == [code]
+        assert period["docs"] == catalog[0]["years"]["2024"]["Unico"]["docs"]
+
+
+def test_numeric_module_codes_preserve_padding_in_results():
+    catalog = deepcopy(SAMPLE_CATALOG)
+    for code in (1, "1", "01"):
+        result = filter_catalog(catalog, period="Anual", modules=[code])
+        assert result == SAMPLE_CATALOG[1:]
+
+
+def test_module_filter_omits_empty_matches():
+    catalog = deepcopy(SAMPLE_CATALOG)
+    assert filter_catalog(catalog, modules=["missing"]) == []
+    assert filter_catalog(catalog, modules=[]) == []
 
 
 def test_save_and_load(tmp_path):

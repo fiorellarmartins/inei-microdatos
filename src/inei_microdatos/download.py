@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import zipfile
+import zlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from threading import Lock, RLock
@@ -168,8 +169,9 @@ def download_data(
             OSError,
             ValueError,
             RuntimeError,
-            NotImplementedError,
+            EOFError,
             zipfile.BadZipFile,
+            zlib.error,
         ):
             stats["extraction_failed"] += 1
         else:

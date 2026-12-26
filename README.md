@@ -237,6 +237,9 @@ print(catalog_stats(catalog))
 
 # Filtrar por nombre de encuesta (o alias), rango de años, período
 enaho = filter_catalog(catalog, survey="enaho", year_min=2020, period="Anual")
+
+# Seleccionar el módulo 01 sin modificar el catálogo original
+hogares = filter_catalog(enaho, modules=[1])  # equivale a ["01"]
 ```
 
 ### Descarga
@@ -669,6 +672,9 @@ print(catalog_stats(catalog))
 
 # Filter by survey name (or alias), year range, period
 enaho = filter_catalog(catalog, survey="enaho", year_min=2020, period="Anual")
+
+# Select module 01 without changing the original catalog
+households = filter_catalog(enaho, modules=[1])  # equivalent to ["01"]
 ```
 
 ### Download

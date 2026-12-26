@@ -236,17 +236,10 @@ def catalog_stats(catalog: list[dict]) -> dict[str, int]:
     }
 
 
-def _only_modules(entries: list[dict], codes: set[str]) -> list[dict]:
-    """Deja en el catálogo solo los módulos indicados."""
-    for entry in entries:
-        for year_data in entry["years"].values():
-            for period_data in year_data.values():
-                period_data["modules"] = [
-                    mod
-                    for mod in period_data["modules"]
-                    if str(mod["module_code"]) in codes
-                ]
-    return entries
+def _module_key(code: str | int) -> str:
+    """Ignore leading zeros only for numeric codes, preserving census identifiers."""
+    text = str(code)
+    return (text.lstrip("0") or "0") if text.isdecimal() else text
 
 
 def filter_catalog(
@@ -257,24 +250,17 @@ def filter_catalog(
     period: Optional[str] = None,
     modules: Optional[Iterable[str | int]] = None,
 ) -> list[dict]:
-    """Filter catalog entries by survey name (or alias), year range, period, and/or modules."""
-    result = _filter_catalog_base(catalog, survey=survey, year_min=year_min, year_max=year_max, period=period)
-    if modules is not None:
-        codes = {str(m) for m in modules}
-        result = _only_modules(result, codes)
-    return [e for e in result if any(e["years"].values())]
+    """Filter by survey, year range, period and optional module codes.
 
-
-def _filter_catalog_base(
-    catalog: list[dict],
-    survey: Optional[str] = None,
-    year_min: Optional[int] = None,
-    year_max: Optional[int] = None,
-    period: Optional[str] = None,
-) -> list[dict]:
-    """Filter catalog entries by survey name (or alias), year range, and/or period."""
+    Numeric codes such as 1 and "01" match the same module. When filtering by
+    module, omit periods without matches and preserve the original catalog.
+    """
     from inei_microdatos.aliases import resolve_alias, ALIAS_YEARS
 
+    if isinstance(modules, str):
+        modules = [modules]
+    codes = {_module_key(m) for m in modules} if modules is not None else None
+    pl = period.lower() if period else None
     alias_year = ALIAS_YEARS.get(survey.lower()) if survey else None
     result = []
     if survey:
@@ -300,14 +286,19 @@ def _filter_catalog_base(
             if year_max and yr_int > year_max:
                 continue
 
-            if period:
-                pl = period.lower()
-                filtered_periods = {
-                    k: v for k, v in year_data.items()
-                    if pl in k.lower()
-                }
-            else:
-                filtered_periods = year_data
+            filtered_periods = {}
+            for label, data in year_data.items():
+                if pl and pl not in label.lower():
+                    continue
+                if codes is not None:
+                    selected = [
+                        mod for mod in data["modules"]
+                        if _module_key(mod["module_code"]) in codes
+                    ]
+                    if not selected:
+                        continue
+                    data = {**data, "modules": selected}
+                filtered_periods[label] = data
 
             if filtered_periods:
                 filtered_years[yr] = filtered_periods
