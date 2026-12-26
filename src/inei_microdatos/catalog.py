@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 from tqdm import tqdm
 
@@ -236,16 +236,31 @@ def catalog_stats(catalog: list[dict]) -> dict[str, int]:
     }
 
 
+def _module_key(code: str | int) -> str:
+    """Ignore leading zeros only for numeric codes, preserving census identifiers."""
+    text = str(code)
+    return (text.lstrip("0") or "0") if text.isdecimal() else text
+
+
 def filter_catalog(
     catalog: list[dict],
     survey: Optional[str] = None,
     year_min: Optional[int] = None,
     year_max: Optional[int] = None,
     period: Optional[str] = None,
+    modules: Optional[Iterable[str | int]] = None,
 ) -> list[dict]:
-    """Filter catalog entries by survey name (or alias), year range, and/or period."""
+    """Filter by survey, year range, period and optional module codes.
+
+    Numeric codes such as 1 and "01" match the same module. When filtering by
+    module, omit periods without matches and preserve the original catalog.
+    """
     from inei_microdatos.aliases import resolve_alias, ALIAS_YEARS
 
+    if isinstance(modules, str):
+        modules = [modules]
+    codes = {_module_key(m) for m in modules} if modules is not None else None
+    pl = period.lower() if period else None
     alias_year = ALIAS_YEARS.get(survey.lower()) if survey else None
     result = []
     if survey:
@@ -271,14 +286,19 @@ def filter_catalog(
             if year_max and yr_int > year_max:
                 continue
 
-            if period:
-                pl = period.lower()
-                filtered_periods = {
-                    k: v for k, v in year_data.items()
-                    if pl in k.lower()
-                }
-            else:
-                filtered_periods = year_data
+            filtered_periods = {}
+            for label, data in year_data.items():
+                if pl and pl not in label.lower():
+                    continue
+                if codes is not None:
+                    selected = [
+                        mod for mod in data["modules"]
+                        if _module_key(mod["module_code"]) in codes
+                    ]
+                    if not selected:
+                        continue
+                    data = {**data, "modules": selected}
+                filtered_periods[label] = data
 
             if filtered_periods:
                 filtered_years[yr] = filtered_periods
