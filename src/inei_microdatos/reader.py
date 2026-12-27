@@ -9,7 +9,11 @@ from pathlib import Path
 from typing import Optional, Union
 
 from inei_microdatos._dependencies import assert_optional_import
+from inei_microdatos._network import force_ipv4
 from inei_microdatos.client import DOWNLOAD_BASE
+
+# INEI only answers on IPv4; see _network.py.
+force_ipv4()
 
 
 def read_module(

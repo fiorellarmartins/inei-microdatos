@@ -13,10 +13,15 @@ import requests
 from tqdm import tqdm
 
 from inei_microdatos._dependencies import assert_optional_import
+from inei_microdatos._network import force_ipv4
 from inei_microdatos.client import DOWNLOAD_BASE
 from inei_microdatos.zip_extractor import ZipExtractor
 
-_TIMEOUT = 120
+# INEI only answers on IPv4; see _network.py.
+force_ipv4()
+
+# (connect, read) seconds — INEI files are large but the connect must be quick.
+_TIMEOUT = (10, 120)
 _CHUNK = 8192
 _MAX_RETRIES = 3
 _PATH_LOCKS = {}
@@ -37,7 +42,7 @@ def download_modules(
     dest: str | Path,
     fmt: Literal["CSV", "STATA", "SPSS", "XLSX", "XLS"] = "CSV",
     fallback: bool = True,
-    layout: str = "default",
+    layout: Literal["default", "flat", "by-year", "by-format"] = "default",
     workers: int = 4,
     progress: bool = True,
     dry_run: bool = False,
@@ -88,7 +93,7 @@ def download_modules(
 def download_docs(
     catalog: list[dict],
     dest: str | Path,
-    layout: str = "default",
+    layout: Literal["default", "flat", "by-year", "by-format"] = "default",
     workers: int = 4,
     progress: bool = True,
     dry_run: bool = False,
@@ -109,17 +114,18 @@ def download_data(
     catalog: list[dict],
     dest: str | Path,
     fmt: str = "CSV",
-    layout: str = "default",
+    layout: Literal["default", "flat", "by-year", "by-format"] = "default",
     workers: int = 4,
     progress: bool = True,
     dry_run: bool = False,
-    keep_zip: bool = True,
+    keep_zip: bool = False,
 ) -> dict[str, int]:
     """Download module data and extract only the data files (no PDFs).
 
     Each ZIP is extracted into a folder named after it, next to the ZIP. The
     extension is taken from the ZIP contents, so format fallback is respected.
-    With ``keep_zip=False`` the ZIP is deleted: later runs download it again.
+    With ``keep_zip=False`` (the default) the ZIP is deleted after successful
+    extraction: later runs download it again.
 
     Returns the download counts from :func:`download_modules`, plus ``extracted``
     and ``extraction_failed`` archive counts. Extraction errors do not change the
@@ -170,6 +176,7 @@ def download_data(
             ValueError,
             RuntimeError,
             EOFError,
+            NotImplementedError,
             zipfile.BadZipFile,
             zlib.error,
         ):

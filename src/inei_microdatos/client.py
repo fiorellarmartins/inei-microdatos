@@ -10,9 +10,17 @@ from typing import Optional
 
 import requests
 
+from inei_microdatos._network import force_ipv4
+
 BASE_URL = "https://proyectos.inei.gob.pe/microdatos/"
 DOWNLOAD_BASE = "https://proyectos.inei.gob.pe/iinei/srienaho/descarga/"
 ENTRY_PAGE = "Consulta_por_Encuesta.asp?CU=19558"
+
+# INEI only answers on IPv4; see _network.py.
+force_ipv4()
+
+# (connect, read) seconds — without this a stalled connect can hang forever.
+_TIMEOUT = (10, 30)
 
 
 # ---------------------------------------------------------------------------
@@ -187,7 +195,7 @@ class INEIClient:
 
     def _ensure_session(self):
         if not self._initialized:
-            self.session.get(BASE_URL + ENTRY_PAGE)
+            self.session.get(BASE_URL + ENTRY_PAGE, timeout=_TIMEOUT)
             self._initialized = True
 
     def _post(self, endpoint: str, body: str) -> str:
@@ -197,6 +205,7 @@ class INEIClient:
             BASE_URL + endpoint,
             data=body.encode("latin-1"),
             headers={"Content-Type": "application/x-www-form-urlencoded"},
+            timeout=_TIMEOUT,
         )
         r.raise_for_status()
         return r.content.decode("latin-1")
@@ -204,7 +213,7 @@ class INEIClient:
     def get_surveys(self) -> list[Survey]:
         """Return all available surveys from the main page dropdowns."""
         self._ensure_session()
-        r = self.session.get(BASE_URL + ENTRY_PAGE)
+        r = self.session.get(BASE_URL + ENTRY_PAGE, timeout=_TIMEOUT)
         html = r.content.decode("latin-1")
 
         def _extract_select(name: str) -> list[tuple[str, str]]:

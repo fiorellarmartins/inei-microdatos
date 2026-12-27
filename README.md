@@ -276,8 +276,8 @@ print(result["extracted"], result["extraction_failed"])
 files = ZipExtractor(extract_dir="./extracted/", keep_ext=".csv").decompress("modulo.zip")
 ```
 
-Se conserva el ZIP por defecto. `keep_zip=False` lo elimina solo después de
-una extracción exitosa. Las carpetas internas se aplanan; los nombres repetidos
+El ZIP se elimina por defecto después de una extracción exitosa. Usa
+`keep_zip=True` para conservarlo. Las carpetas internas se aplanan; los nombres repetidos
 reciben sufijos (`data_1.csv`, `data_2.csv`) sin sobrescribir archivos existentes.
 Esto también aplica al repetir una extracción. Si falla un ZIP, se eliminan los
 archivos creados para ese ZIP y se conserva el original. En lotes, otros ZIP
@@ -713,8 +713,8 @@ print(result["extracted"], result["extraction_failed"])
 files = ZipExtractor(extract_dir="./extracted/", keep_ext=".csv").decompress("module.zip")
 ```
 
-ZIPs are retained by default. `keep_zip=False` removes a ZIP only after successful
-extraction. Archive folders are flattened; duplicate names receive suffixes
+ZIPs are removed by default after successful extraction. Use `keep_zip=True` to
+retain them. Archive folders are flattened; duplicate names receive suffixes
 (`data_1.csv`, `data_2.csv`) without overwriting existing files. This also applies
 to repeated extraction. If a ZIP fails, files created for that ZIP are removed
 and the original is retained. Other ZIPs in a batch may complete before an error.

@@ -133,7 +133,10 @@ def test_destination_symlink_is_not_followed(tmp_path):
     archive = make_zip(tmp_path / "input.zip", [("data.csv", "new")])
     external = tmp_path / "original.csv"
     external.write_text("original")
-    (tmp_path / "data.csv").symlink_to(external)
+    try:
+        (tmp_path / "data.csv").symlink_to(external)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks are not available on this system")
     outputs = ZipExtractor().decompress(archive)
     assert outputs == {tmp_path / "data_1.csv"}
     assert external.read_text() == "original"
@@ -163,7 +166,7 @@ def test_download_data_extracts_only_data(tmp_path, monkeypatch):
 
     _mock_download(monkeypatch, zip_file.read_bytes())
     dest = tmp_path / "downloads"
-    stats = download_data(_catalog(), dest, progress=False)
+    stats = download_data(_catalog(), dest, progress=False, keep_zip=True)
 
     assert stats["ok"] == 1
     zip_path = dest / "Survey" / "2025" / "Unico" / "TEST.zip"
