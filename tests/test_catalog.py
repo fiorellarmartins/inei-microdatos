@@ -5,6 +5,8 @@ import tempfile
 from copy import deepcopy
 from pathlib import Path
 
+import pytest
+
 from inei_microdatos.catalog import (
     catalog_stats,
     filter_catalog,
@@ -113,8 +115,12 @@ def test_numeric_module_codes_preserve_padding_in_results():
 
 def test_module_filter_omits_empty_matches():
     catalog = deepcopy(SAMPLE_CATALOG)
-    assert filter_catalog(catalog, modules=["missing"]) == []
-    assert filter_catalog(catalog, modules=[]) == []
+    assert filter_catalog(catalog, modules=["missing"], raise_if_empty=False) == []
+    assert filter_catalog(catalog, modules=[], raise_if_empty=False) == []
+    with pytest.raises(LookupError):
+        filter_catalog(catalog, modules=["missing"])
+    with pytest.raises(LookupError):
+        filter_catalog(catalog, modules=[])
 
 
 def test_save_and_load(tmp_path):
