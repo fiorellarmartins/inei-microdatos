@@ -6,7 +6,7 @@ import io
 import json
 import zipfile
 from pathlib import Path
-from typing import Optional, Union
+from typing import BinaryIO, Optional, Union
 
 from inei_microdatos._dependencies import assert_optional_import
 from inei_microdatos.client import DOWNLOAD_BASE
@@ -17,13 +17,14 @@ def read_module(
     tables: Optional[list[str]] = None,
     fmt: Optional[str] = None,
 ) -> dict[str, "pandas.DataFrame"]:
-    """Read a module ZIP, XLSX workbook, or INEI HTML/SYLK XLS export.
+    """Read a module ZIP, extracted table, XLSX workbook, or INEI HTML/SYLK XLS export.
 
     XLSX sheets retain every row (header=None) because census workbooks contain
     titles, notes, merged headings, and totals rather than rectangular microdata.
 
     Args:
-        source: Path to a ZIP/XLSX/XLS file, or a download code like "968-Modulo1629".
+        source: Path to a ZIP, CSV, DTA, SAV, XLSX or XLS file, or a download
+            code like "968-Modulo1629".
             If a code is given, downloads it first.
         tables: Optional list of table names to read (e.g. ["RECH0", "RECH1"]).
             If None, reads all data files.
@@ -38,10 +39,12 @@ def read_module(
     import pandas as pd
 
     source = str(source)
+    local_tables = _find_data_files([Path(source).name])
 
     # If it's a download code (not a file path), download to a temp location
     if (
-        not source.lower().endswith((".zip", ".xlsx", ".xls"))
+        not local_tables
+        and not source.lower().endswith((".zip", ".xlsx", ".xls"))
         and "/" not in source
         and "\\" not in source
     ):
@@ -50,6 +53,13 @@ def read_module(
     path = Path(source)
     if not path.exists():
         raise FileNotFoundError(f"File not found: {path}")
+
+    if local_tables:
+        name, detected_fmt, table_name = local_tables[0]
+        if tables and not any(t.lower() in table_name.lower() for t in tables):
+            return {}
+        with path.open("rb") as data:
+            return {table_name: _read_data(data, fmt or detected_fmt, name)}
 
     if path.suffix.lower() == ".xls":
         name = _legacy_table_name(path)
@@ -212,12 +222,23 @@ def read_catalog_entry(
 
 
 def list_tables(source: str | Path) -> list[dict]:
-    """List data files inside a ZIP, XLSX sheets, or the table in an INEI XLS export.
+    """List ZIP members, an extracted data table, XLSX sheets, or an INEI XLS table.
 
     Returns:
         List of dicts with keys: name, format, size_bytes, full_path.
     """
     path = Path(source)
+    local_tables = _find_data_files([path.name])
+    if local_tables:
+        name, detected_fmt, table_name = local_tables[0]
+        return [
+            {
+                "name": table_name,
+                "format": detected_fmt,
+                "size_bytes": path.stat().st_size,
+                "full_path": name,
+            }
+        ]
     if path.suffix.lower() == ".xls":
         if not _valid_legacy_excel(path):  # Reject error pages disguised as Excel.
             raise ValueError("No census table in Excel export")
@@ -397,7 +418,7 @@ def _read_legacy_excel(path: Path):
 
 
 def _find_data_files(names: list[str]) -> list[tuple]:
-    """Return (zip_path, format, table_name) for each data file."""
+    """Return (filename, format, table_name) for each data file."""
     results = []
     for name in names:
         lower = name.lower()
@@ -420,7 +441,7 @@ def _find_data_files(names: list[str]) -> list[tuple]:
     return results
 
 
-def _read_data(data: io.BytesIO, fmt: str, name: str) -> "pandas.DataFrame":
+def _read_data(data: BinaryIO, fmt: str, name: str) -> "pandas.DataFrame":
     """Read a data buffer into a DataFrame."""
     assert_optional_import("pandas", extra="pandas", min_version="1.2")
     import pandas as pd

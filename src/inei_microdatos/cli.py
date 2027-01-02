@@ -317,10 +317,10 @@ def docs(catalog_path, survey, year_min, year_max, dest, layout, workers):
     "--info", is_flag=True, help="Just list tables or workbook sheets, don't read."
 )
 def read(source, table, fmt, info):
-    """Read a module ZIP, XLSX workbook, or census XLS export and show its contents.
+    """Read a module ZIP, extracted table, XLSX workbook, or census XLS export.
 
     \b
-    SOURCE can be a path to a ZIP file or a download code like "968-Modulo1629".
+    SOURCE can be a ZIP, CSV, DTA, SAV, XLSX or XLS path, or a code like "968-Modulo1629".
 
     \b
     Examples:

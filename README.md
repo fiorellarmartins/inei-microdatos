@@ -297,6 +297,9 @@ from inei_microdatos import read_module, read_catalog_entry, list_tables
 # Desde un ZIP descargado
 dfs = read_module("./data/968-Modulo1629.zip")
 
+# Desde una tabla extraída (.csv, .dta o .sav)
+dfs = read_module("./data/RECH0_2024.csv")  # dfs["RECH0"]
+
 # Leer solo tablas específicas
 dfs = read_module("./data/968-Modulo1629.zip", tables=["RECH0", "RECH1"])
 
@@ -732,6 +735,9 @@ from inei_microdatos import read_module, read_catalog_entry, list_tables
 
 # From a downloaded ZIP
 dfs = read_module("./data/968-Modulo1629.zip")
+
+# From an extracted table (.csv, .dta or .sav)
+dfs = read_module("./data/RECH0_2024.csv")  # dfs["RECH0"]
 
 # Read specific tables only
 dfs = read_module("./data/968-Modulo1629.zip", tables=["RECH0", "RECH1"])
